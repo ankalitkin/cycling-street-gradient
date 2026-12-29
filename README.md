@@ -103,6 +103,10 @@ PDF embeds each visible layer separately at its own native pixel resolution. It 
 
 If the background disappears, check the connection and OSM switch. If grades or search are missing, check that the full atlas was extracted. For a failed PDF, run the local launcher and try with OSM off to isolate a background loading issue.
 
+## Source code licence
+
+The original source code is available under [0BSD](LICENSE). Map data, tiles and third-party libraries retain their own licences.
+
 ## Data and credits
 
 Roads and places © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), obtained through [Geofabrik](https://download.geofabrik.de/europe/germany/bayern/unterfranken.html). The derived database is available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Terrain grades are derived from [DGM1](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1) © Bayerische Vermessungsverwaltung, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Keep these credits with shared maps.

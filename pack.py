@@ -14,7 +14,7 @@ def package():
             overlay.write(path, path.relative_to("web/tiles"))
 
     with ZipFile("Wurzburg-Leaflet.zip", "w", ZIP_DEFLATED, compresslevel=2) as atlas:
-        for path in ["index.html", "README.md", "serve.py"]:
+        for path in ["index.html", "README.md", "LICENSE", "serve.py"]:
             atlas.write(path)
         for path in sorted(Path("web").rglob("*")):
             if path.is_file():
