@@ -1,6 +1,8 @@
 """Render standard 256 px XYZ PNG overlays with a transparent background."""
 
+import argparse
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 import json
 
@@ -41,7 +43,11 @@ WIDTHS = {
     15: (1.5, 2.5, 3),
     16: (2, 4, 5),
     17: (3, 6, 7),
+    18: (4, 7, 9),
 }
+# Prepared coordinates, distances and label anchors stay in z17 pixels.
+# z18 draws from the same geometry at twice the linear resolution.
+REFERENCE_ZOOM = 17
 BLOCK = 2048
 PADDING = 128
 
@@ -118,8 +124,8 @@ def draw_arrows(canvas, segments, scale):
 
 def render_block(segments, zoom):
     """Draw at double resolution. Palette alpha stores four coverage levels."""
-    scale = 2 ** (17 - zoom)
-    size = BLOCK // scale
+    scale = 2 ** (REFERENCE_ZOOM - zoom)
+    size = int(BLOCK / scale)
     canvas = np.zeros((2 * size, 2 * size), dtype=np.uint8)
     grades = segments[:, 4]
     styles = STYLES[segments[:, 5].astype(int)]
@@ -156,12 +162,12 @@ def write_tile(zoom, x, y, pixels):
     )
 
 
-def render(coords):
+def render(coords, zooms):
     x, y = coords
     segments = nearby_segments(x, y)
     if segments is None:
         return
-    for zoom in range(17, 11, -1):
+    for zoom in zooms:
         block = render_block(segments, zoom)
         if zoom < 14:
             np.save(f"cache/overview-{zoom}-{x}-{y}.npy", block)
@@ -178,8 +184,8 @@ def render(coords):
                 )
 
 
-def join_overviews():
-    for zoom in (12, 13):
+def join_overviews(zooms):
+    for zoom in set(zooms).intersection({12, 13}):
         tiles = {}
         count = 2 ** (14 - zoom)
         size = 256 // count
@@ -195,12 +201,22 @@ def join_overviews():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--zoom",
+        type=int,
+        choices=sorted(WIDTHS),
+        help="Render a single zoom level instead of the full pyramid.",
+    )
+    args = parser.parse_args()
+    zooms = [args.zoom] if args.zoom is not None else sorted(WIDTHS, reverse=True)
+    render_selected = partial(render, zooms=zooms)
     blocks = [tuple(map(int, p.stem.split("_"))) for p in Path("cache").glob("*_*.npy")]
     tasks = {(x + i, y + j) for x, y in blocks for i in (-1, 0, 1) for j in (-1, 0, 1)}
     by_centre = sorted(tasks, key=lambda xy: (xy[0] - 8644) ** 2 + (xy[1] - 5571) ** 2)
     with ProcessPoolExecutor(4) as pool:
-        for index, _ in enumerate(pool.map(render, by_centre)):
+        for index, _ in enumerate(pool.map(render_selected, by_centre)):
             if index % 50 == 0:
                 print(index, len(tasks), flush=True)
-    join_overviews()
+    join_overviews(zooms)
     Path("web/palette.js").write_text("const gradeColors = " + json.dumps(COLORS) + ";")

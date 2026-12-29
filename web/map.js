@@ -31,7 +31,7 @@ const SparseTiles = L.TileLayer.extend({
 const overlay = new SparseTiles("tiles/{z}/{x}/{y}.png", {
   attribution: 'Grades · <a href="https://www.openstreetmap.org/copyright">OSM contributors</a> + DGM1',
   opacity: 0.9,
-  maxNativeZoom: 17,
+  maxNativeZoom: 18,
   maxZoom: 19,
   zIndex: 2,
   noWrap: true
@@ -285,4 +285,4 @@ overlay.on("add remove", showSteepLabels);
 
 // Initialise after the label group and controls exist.
 bindLayerControls(osm, "base", "base-opacity", 0, 19);
-bindLayerControls(overlay, "roads", "opacity", 12, 17);
+bindLayerControls(overlay, "roads", "opacity", 12, 18);

@@ -8,6 +8,10 @@ The atlas grew out of grocery deliveries in Würzburg. The stops were already in
 
 [Developer guide](DEVELOPER.md) · [Change history](CHANGELOG.md)
 
+## GitHub Pages
+
+The `master` branch contains source and documentation. The `gh-pages` branch contains the ready-to-serve atlas with its own `index.html`. Once GitHub Pages is enabled for that branch, the [hosted map](https://ankalitkin.github.io/cycling-street-gradient/) needs no local installation. For local use, download the **gh-pages** branch ZIP, extract it and serve its root with `python -m http.server 8765 --bind 127.0.0.1`. Open http://127.0.0.1:8765/ in a browser.
+
 ## Open the right files
 
 | What you have | How to use it |
@@ -64,7 +68,7 @@ The map zoom **z** determines the area you see. Each of the **OSM** and **Grades
 | z | Native detail for the map zoom where available |
 | z+1 / z+2 | Higher-detail tiles at half / quarter width. More features can fit, with finer lines and smaller lettering. |
 
-**Your selection stays put as you zoom.** The number beside it reports the actual tile level. Grades cover z12–17 and OSM goes up to z19. At map z16, Grades z+1 and z+2 both show z17. OSM z+2 still reaches z18. At map z15 you can compare all five offsets on both layers.
+**Your selection stays put as you zoom.** The number beside it reports the actual tile level. Grades cover z12–18 and OSM goes up to z19. At map z17, Grades z+1 and z+2 both show z18. OSM z+2 still reaches z19. At map z16 you can compare all five offsets on both layers.
 
 Use the actual **Grades** readout to know what is visible.
 
@@ -75,6 +79,7 @@ Use the actual **Grades** readout to know what is visible.
 | z14–15 | Dashed walking routes and tap inspection |
 | z16 | Uphill arrows as well |
 | z17 | Automatic steep-grade labels when enabled |
+| z18 | Finer drawing of the same terrain measurements, including paths, arrows and labels |
 
 Switch off **Labels** to hide the automatic percentages while keeping tap inspection. The label selector scales the entire badge independently of the map layers. Choose **z** for full size, **z+1** for half width and height, or **z+2** for one quarter. The smallest labels can be difficult to read on paper.
 

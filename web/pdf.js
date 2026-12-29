@@ -69,7 +69,7 @@ async function drawMapImage(frame, isBase, opacity) {
 
 function addGradeLabels(doc, frame, left) {
   const scale = frame.labelScale;
-  if (!scale || frame.gradeZoom !== 17) return;
+  if (!scale || frame.gradeZoom < 17) return;
   const fontSize = 7 * scale;
   const height = 10 * scale;
   const radius = 2 * scale;

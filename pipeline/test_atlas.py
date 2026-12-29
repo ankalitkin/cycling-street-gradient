@@ -36,7 +36,7 @@ class DeliveryTests(unittest.TestCase):
             self.assertIsNone(viewer.testzip())
             names = [name for name in tiles.namelist() if name.endswith(".png")]
             self.assertEqual(
-                {int(name.split("/")[0]) for name in names}, set(range(12, 18))
+                {int(name.split("/")[0]) for name in names}, set(range(12, 19))
             )
             for name in names:
                 self.assertEqual(
@@ -47,7 +47,7 @@ class DeliveryTests(unittest.TestCase):
                     self.assertIn(path.as_posix(), viewer.NameToInfo)
 
     def test_alpha(self):
-        for zoom in range(12, 18):
+        for zoom in range(12, 19):
             path = next(Path(f"web/tiles/{zoom}").glob("*/*.png"))
             with Image.open(path) as tile:
                 self.assertEqual(tile.size, (256, 256))

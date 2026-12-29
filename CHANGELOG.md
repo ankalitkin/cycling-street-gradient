@@ -4,6 +4,12 @@
 
 The project has no release tags. Entries run from newest to oldest and refer to commits in the reattributed history. Earlier interfaces, defaults and export methods are included to explain the decisions. Use the user guide for current behaviour.
 
+## Native z18 and GitHub Pages
+
+- Rendered 93,777 additional transparent z18 tiles across the existing Würzburg region. The previous levels, elevation data and 15-reading median remain unchanged.
+- Raised the grade tile limit to z18 in the viewer. Retained the z17 coordinate system for click lookup and percentage anchors, including PDF labels.
+- Added a single-level render option and a local Pages preparation script. The separate `gh-pages` branch holds the static site. Source and documentation remain on `master`.
+
 ## Documentation and attribution at code freeze
 
 - Split rider instructions, architecture and build notes, and project history into separate documents. Recorded known artifacts and the distinction between source, raw measurements, generated assets and packaged downloads.

@@ -2,7 +2,7 @@
 
 [User guide](README.md) · [Changelog](CHANGELOG.md)
 
-**Code freeze** applies to the implementation and the built data. The last application commit is `8b71701` in the reattributed history. This handoff documents its behaviour. Work in a separate checkout if development resumes. No application changes are required to read or use this handoff.
+The previous frozen application is recorded at `8b71701`. The current release adds native z18 tiles and a separate GitHub Pages branch. The measurements, filter and z17 reference coordinates are unchanged.
 
 ## The problem the rider actually needed solved
 
@@ -138,7 +138,7 @@ Project vertices to EPSG:3857 and world pixels at z17. Reuse interval fractions 
 
 | Product | How it works | What can go wrong |
 | --- | --- | --- |
-| `render.py` | Includes a 128-pixel neighbour margin, joins runs, draws at twice target resolution, then encodes indexed PNG colour and alpha. z14–17 split into tiles. z12–13 assemble smaller blocks. | A pixel may cover several slopes. Overdraw and the 2 × 2 maximum palette index can favour a darker class. Thin paths and small gaps disappear at overview scales. |
+| `render.py` | Includes a 128-pixel neighbour margin, joins runs, draws at twice target resolution, then encodes indexed PNG colour and alpha. z14–18 split into tiles. z12–13 assemble smaller blocks. | A pixel may cover several slopes. Overdraw and the 2 × 2 maximum palette index can favour a darker class. Thin paths and small gaps disappear at overview scales. |
 | `details.py` | Takes a 48-pixel margin. Each group has a name, type, start position and repeated delta-X, delta-Y, signed-grade triples. Positions are local sixteenths of a z17 pixel. Gzip JSON becomes a Base64 argument to `receiveDetails`. | Rounding can collapse tiny intervals. The closest line may be a path beside a road or a different level at a crossing. |
 | `labels.py` | Selects continuous same-way, same-sign stretches at least 10% steep within each block. Requires 24 z17 pixels between interval starts. Places one or more readings across the stretch. | Short ramps and runs split by a tile boundary may receive no label. The label is a local reading, never a guaranteed peak. |
 
@@ -150,11 +150,11 @@ The palette has twelve grade bands starting at 0, 2, 4, 6, 8, 10, 12, 14, 16, 18
 
 `web/index.html` loads ordered deferred scripts with shared globals. `search.js` contains local place points and a representative vertex for each named way. Search normalises accents and ß, ranks by match position, name length and distance, groups nearby duplicates and shows up to six results. There is no address geocoder.
 
-`map.js` gives each Leaflet tile layer its own controls. For offset k the display tile width is `256 / 2^k` CSS pixels. Leaflet grid limits are shifted by −k and the URL zoom by +k. This keeps both layers geographically aligned. The actual source zoom is the requested map zoom plus k, clamped to 12–17 for grades or 0–19 for OSM. The map itself spans 12–19. The selected values stay fixed through zoom changes. At z+2, tile count can approach 16 times the normal count.
+`map.js` gives each Leaflet tile layer its own controls. For offset k the display tile width is `256 / 2^k` CSS pixels. Leaflet grid limits are shifted by −k and the URL zoom by +k. This keeps both layers geographically aligned. The actual source zoom is the requested map zoom plus k, clamped to 12–18 for grades or 0–19 for OSM. The map itself spans 12–19. The selected values stay fixed through zoom changes. At z+2, tile count can approach 16 times the normal count.
 
 `inspect.js` fetches one z14 detail block on demand using a script element and a small promise cache. Generated detail scripts are executable content. Serve only trusted build products. Inspection projects the click onto candidate intervals within the smaller of 12 screen pixels or 45 z17 pixels. It reports the nearest qualifying interval with an eight-way bearing. A sequence counter suppresses stale click results. Below grade source z14 a click recentres at map z15 instead.
 
-Labels appear at actual grade source z17. Browser placement excludes edges and nearby labels within 93 screen pixels. A child element scales by `2^(-k)`, leaving Leaflet's positioning transform intact. The PDF uses its own 38-point spacing and label margins, so visible labels need not match one for one.
+Labels appear at actual grade source z17 and z18. Browser placement excludes edges and nearby labels within 93 screen pixels. A child element scales by `2^(-k)`, leaving Leaflet's positioning transform intact. The PDF uses its own 38-point spacing and label margins, so visible labels need not match one for one.
 
 `web/pdf.js` snapshots the viewport, source zooms, label scale and opacities at export. The A5 landscape map frame is 7.6 × 4.2 inches. The largest centred crop with that aspect ratio is projected into each source grid separately. A layer's image width is approximately the viewport crop width times `2^(sourceZoom − mapZoom)`. Divide by 7.6 for horizontal pixels per printed inch. Each image is assembled at native density on a separate canvas. The PDF adds vector text, scale, legend and credits. The OSM image is desaturated. Automatic label size follows its own selector. The **Print** button instead uses browser print CSS.
 
@@ -168,7 +168,7 @@ The following counts describe the supplied snapshot. They are useful for detecti
 | Raw grade slots | 15,891,809 including 4,603 missing slots in nine southwest sections |
 | Positive-length intervals | 15,891,672 after dropping 137 zero-length slots |
 | Spatial lookup | 575 z14 detail files |
-| XYZ files, z12 through z17 | 44, 155, 575, 2,172, 8,488 and 31,007 respectively, totalling 42,441 |
+| XYZ files, z12 through z18 | 44, 155, 575, 2,172, 8,488, 31,007 and 93,777 respectively, totalling 136,218 |
 | SHA-256 of supplied map.bin | `b8c07c4b8b1c1d919696a9317e402a40e6eb567f74911ea302298ffdd816048f` |
 | SHA-256 of original regional PBF | `9bfa72bc38ab4a5971409035a2f944f5ad373da0d6088d32708b43a38db65b37` |
 
@@ -180,7 +180,7 @@ The refactored raw builder was compared with the original on the same input. Way
 
 1. Run the five tests in `pipeline/test_atlas.py` after packaging. They cover spikes, gaps, corner crossings, ZIP integrity and sampled transparency. The archive test checks membership and tile CRCs. Separately compare the actual viewer scripts against the checkout to catch an old web build.
 2. Open the viewer over HTTP. Search for Leistenstrasse, then inspect the approaches to Alte Mainbrücke. Check alignment in both desktop and narrow mobile layouts. Turn OSM off and confirm local lookup still works.
-3. At z15 try all five offsets on each layer. Inspect actual image URLs and displayed tile widths. Keep opposite offsets selected, zoom through z12 and z19, then return. Confirm no selection changes. At z17 verify OSM z+2 loads z19 while grades stay at z17.
+3. At z15 try all five offsets on each layer. Inspect actual image URLs and displayed tile widths. Keep opposite offsets selected, zoom through z12 and z19, then return. Confirm no selection changes. At z17 verify OSM z+2 loads z19 while Grades z+2 stops at z18.
 4. With grade source z17, check the normal, half and quarter badges measure 44 × 18, 22 × 9 and 11 × 4.5 CSS pixels. Hide labels, change zoom and inspect a line. Automatic badges should stay hidden.
 5. Export the example settings in the user guide and inspect `pdfimages -list` output. Expect 2280 × 1260 and 1140 × 630 images plus the grade transparency mask. Check PDF text at 7, 3.5 and 1.75 points and no automatic percentages when hidden. Review at actual paper size. The smaller labels are intentionally tiny.
 6. Cross-check suspect hills with field observations before using them to tune the filter. No survey of road-surface accuracy was performed.
@@ -195,7 +195,7 @@ The refactored raw builder was compared with the original on the same input. Way
 | No background or failed PDF | Check the live tile service, browser console, TLS trust and canvas CORS. Test via `serve.py` and with OSM off. During development a cloud browser trust error required a test-only request adapter using the system trust store. The shipped code uses normal HTTPS. |
 | Download fails | The first full archive passed ZIP checks despite transfer failures. The optional `preview/download.html` was tied to that specific ZIP, 37 chunks and its checksum. It retries in the open page only. Neither those chunks nor their regeneration are part of `pack.py`. Do not reuse the hard-coded values for another archive. |
 
-## Where to resume after the freeze
+## Where to resume development
 
 - **UI only.** Work in `web/index.html`, `style.css`, `map.js`, `inspect.js` and `pdf.js`. Reuse matching generated assets. Check both direct serving and browser caches, particularly versioned script URLs.
 - **Palette or line style.** Reuse prepared blocks. Regenerate PNGs and the manifest in a clean output area. Review the browser and PDF legends together.
@@ -204,8 +204,20 @@ The refactored raw builder was compared with the original on the same input. Way
 
 The strongest next evidence would be a small collection of field-checked steep streets, short ramps, parallel paths and known structures. Record both good and bad readings. This would help distinguish terrain-model error from a rendering or filtering bug. It remains future work.
 
+## Deploy to GitHub Pages
+
+The source branch is `master`. A separate `gh-pages` branch serves the contents of `web/` at its root. The viewer uses relative asset URLs so it works below `/cycling-street-gradient/`. The static branch includes `.nojekyll`, the vendored libraries and licences, JS assets, styles, HTML, numerical lookup blocks and transparent PNGs. No SSH keys, build inputs, caches or offline OSM background tiles belong there.
+
+1. For a fresh build follow the full pipeline above. To extend an existing populated z12–17 build with matching prepared blocks, run `python pipeline/render.py --zoom 18` and then `python pipeline/manifest.py`. Each z14 block spans 2048 reference pixels or 4096 z18 pixels. The z18 renderer draws 16 × 16 potential tiles per block directly from the line intervals. The inspector and label anchors still use z17 coordinates.
+2. Fetch the remote branches. If the remote has a Pages branch but your checkout lacks a local copy, first run `git branch --track gh-pages origin/gh-pages`. Keep that branch out of active worktrees. Prepare from a clean source release with matching generated files.
+3. Run `python prepare_pages.py`. The script uses a temporary Git index and a file allowlist. It creates a separate root commit on first use and appends to the local Pages history thereafter. It skips unchanged trees and does not push. Review with `git ls-tree gh-pages`.
+4. Push the source branch first with `git push -u origin master`, then `git push -u origin gh-pages`. Resolve any remote divergence before pushing. In the repository settings choose **Pages → Deploy from a branch → gh-pages → / (root)** and save. An SSH deploy key can push refs but cannot administer Pages settings.
+5. Check the Pages deployment and open the project URL. Test a street search, both tile layers at z18, tap inspection and a PDF with labels. Validate actual paths beneath the project name. If the source and static branches are both needed locally, clone the source branch and use `git archive gh-pages` in a separate directory for testing.
+
+The first z18 site is about 301 MB before Git compression. The manifest is sparse. Missing PNGs outside the coloured network are expected. Source-only clones can use `git clone --single-branch --branch master` to avoid downloading the tile history.
+
 ## Distribution
 
-For a standalone overlay serve the extracted XYZ ZIP at `tiles/{z}/{x}/{y}.png`, EPSG:3857 with north at row zero, 256 px and native levels 12–17. Handle omitted images as transparent. Preserve attribution. For the full viewer serve the contents of `web/` together. They are static and use relative paths. Do not expose raw caches or untrusted pickle files through the web root.
+For a standalone overlay serve the extracted XYZ ZIP at `tiles/{z}/{x}/{y}.png`, EPSG:3857 with north at row zero, 256 px and native levels 12–18. Handle omitted images as transparent. Preserve attribution. For the full viewer serve the contents of `web/` together. They are static and use relative paths. Do not expose raw caches or untrusted pickle files through the web root.
 
 See [data credits in the user guide](README.md#data-and-credits), [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/), [Leaflet licence](web/vendor/LICENSE) and [jsPDF licence](web/vendor/jspdf.LICENSE). The standard OSM background is fetched on demand. Do not bulk-download it for an offline distribution. The repository has no separate licence for its original application code at freeze. Resolve licensing before offering reuse rights to others.
