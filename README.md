@@ -1,5 +1,13 @@
 # Würzburg gradient atlas · Leaflet edition
 
+## Update an existing atlas
+
+Extract the source ZIP into the existing atlas directory, merging web/ with the existing web/ folder. Keep the existing tiles, details, coverage.js, palette.js, labels.js and search.js. No rebuild or Python package installation is needed for this update. Launch with `python serve.py` or use an HTTP(S) static host. Browsers can restrict PDF generation from local file URLs.
+
+Both layers have visibility, opacity and display detail controls. At z+1 the browser requests tiles one zoom higher and displays them at half width. At z+2 it uses a quarter width. This keeps the map extent unchanged and can require up to 4 or 16 times the tile count. The number beside each control shows the actual zoom after applying the grade limit of z17 and the OSM limit of z19.
+
+**PDF** exports a centred A5 landscape sheet. It honours visibility and opacity. Export density is independent of the screen selectors. The grade source is the current map zoom plus one, capped at z17. OSM is one level above the grade source. The 7.6 by 4.2 inch map area contains 4560 × 2520 OSM pixels and 2280 × 1260 grade pixels. Print at actual size for 600 and 300 dpi respectively. At map zooms 16–19 the export covers the same area around the centre because the grade tiles end at z17. Street names on the high-density OSM layer can be small. **Print** opens normal browser printing with the screen detail settings.
+
 ## Open the map
 
 Extract the entire Wurzburg-Leaflet.zip. Open index.html with a recent browser. The colour overlay, labels, search and inspection work locally. The standard OpenStreetMap background needs internet access. If the browser restricts local files, run `python serve.py` from the extracted folder. This uses only the Python standard library, serves the map on loopback and opens a browser tab. On a static web host, publish the contents of web/ together.
@@ -63,3 +71,5 @@ python build.py terrain
 - Geometry and place names © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), obtained via Geofabrik. Derived database under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 - Modified elevation data from [DGM1](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1) © Bayerische Vermessungsverwaltung, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Leaflet 1.9.4 is bundled under its BSD licence in web/vendor/LICENSE. The viewer fetches standard OSM background tiles on demand. See the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
+
+- PDF export uses jsPDF 4.2.1, bundled under its MIT licence in web/vendor/jspdf.LICENSE.

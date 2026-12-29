@@ -6,7 +6,11 @@ const map = L.map("map", {
   fadeAnimation: false
 }).setView(home, 16);
 
-const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+const osmURL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const osm = L.tileLayer(osmURL, {
+  maxNativeZoom: 19,
+  opacity: 0.85,
+  crossOrigin: "anonymous",
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
   className: "osm-tiles",
   maxZoom: 19,
@@ -17,7 +21,8 @@ const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
 // tiles have no file on disk, so substitute Leaflet's transparent pixel.
 const SparseTiles = L.TileLayer.extend({
   getTileUrl(coords) {
-    const column = tileRows[coords.z + "/" + coords.x];
+    const sourceZoom = coords.z + this.options.zoomOffset;
+    const column = tileRows[sourceZoom + "/" + coords.x];
     if (!column?.includes(coords.y)) return L.Util.emptyImageUrl;
     return L.TileLayer.prototype.getTileUrl.call(this, coords);
   }
@@ -62,14 +67,58 @@ function toggleLayer(layer, enabled) {
   else map.removeLayer(layer);
 }
 
-const opacity = document.querySelector("#opacity");
-opacity.oninput = () => overlay.setOpacity(opacity.valueAsNumber / 100);
-document.querySelector("#roads").onchange = event => {
-  toggleLayer(overlay, event.target.checked);
-  opacity.disabled = !event.target.checked;
-  map.closePopup();
-};
-document.querySelector("#base").onchange = event => toggleLayer(osm, event.target.checked);
+// A z+1 tile spans half the width and height at the current scale.
+// Leaflet caps the grid zoom before applying zoomOffset to the URL.
+function sourceZoom(layer) {
+  return Math.min(map.getZoom(), layer.options.maxNativeZoom) + layer.options.zoomOffset;
+}
+
+function bindLayerControls(layer, id, sliderId, nativeLimit) {
+  const toggle = document.getElementById(id);
+  const slider = document.getElementById(sliderId);
+  const detail = document.getElementById(id + "-detail");
+  const source = document.getElementById(id + "-source");
+
+  function updateReadout() {
+    source.value = toggle.checked ? "z" + sourceZoom(layer) : "off";
+    source.title = "Actual tile zoom (maximum z" + nativeLimit + ")";
+    slider.title = slider.value + "% opacity";
+  }
+
+  slider.oninput = () => {
+    layer.setOpacity(slider.valueAsNumber / 100);
+    updateReadout();
+    if (layer === overlay) showSteepLabels();
+  };
+
+  toggle.onchange = () => {
+    toggleLayer(layer, toggle.checked);
+    slider.disabled = detail.disabled = !toggle.checked;
+    map.closePopup();
+    updateReadout();
+    showSteepLabels();
+  };
+
+  detail.onchange = () => {
+    const offset = Number(detail.value);
+    const enabled = map.hasLayer(layer);
+    if (enabled) map.removeLayer(layer);
+    L.setOptions(layer, {
+      tileSize: 256 / 2 ** offset,
+      zoomOffset: offset,
+      maxNativeZoom: nativeLimit - offset
+    });
+    if (enabled) layer.addTo(map);
+    updateReadout();
+    updateHint();
+    showSteepLabels();
+  };
+  map.on("zoomend", updateReadout);
+  updateReadout();
+}
+
+bindLayerControls(osm, "base", "base-opacity", 19);
+bindLayerControls(overlay, "roads", "opacity", 17);
 
 const bands = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 25];
 gradeColors.forEach((color, index) => {
@@ -80,7 +129,7 @@ gradeColors.forEach((color, index) => {
 });
 
 function updateHint() {
-  const zoom = map.getZoom();
+  const zoom = sourceZoom(overlay);
   let hint = "Tap a line for its grade.";
   if (zoom < 14) hint = "Overview · Zoom in for paths and local grades.";
   else if (zoom < 16) hint = "Zoom in for uphill arrows.";
@@ -90,8 +139,8 @@ map.on("zoomend", updateHint);
 
 let latestClick = 0;
 map.on("click", async event => {
-  if (!map.hasLayer(overlay)) return;
-  if (map.getZoom() < 14) {
+  if (!map.hasLayer(overlay) || !overlay.options.opacity) return;
+  if (sourceZoom(overlay) < 14) {
     map.setView(event.latlng, 15);
     return;
   }
@@ -178,7 +227,7 @@ window.addEventListener("afterprint", () => map.invalidateSize({ animate: false 
 const labels = L.layerGroup().addTo(map);
 function showSteepLabels() {
   labels.clearLayers();
-  if (map.getZoom() < 17 || !map.hasLayer(overlay)) return;
+  if (sourceZoom(overlay) < 17 || !map.hasLayer(overlay) || !overlay.options.opacity) return;
 
   const bounds = map.getBounds();
   const first = map.project(bounds.getNorthWest(), 14).divideBy(256).floor();
@@ -199,7 +248,7 @@ function showSteepLabels() {
           iconSize: [44, 17],
           iconAnchor: [22, 23]
         });
-        L.marker(point, { icon, interactive: false, keyboard: false }).addTo(labels);
+        L.marker(point, { icon, opacity: overlay.options.opacity, interactive: false, keyboard: false }).addTo(labels);
       }
     }
   }

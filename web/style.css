@@ -20,14 +20,33 @@ h1 { margin: 0; font-size: 21px; line-height: 1.15; letter-spacing: -.7px; }
 small { font: bold 10px system-ui; letter-spacing: 1.6px; text-transform: uppercase; }
 button, input { font: inherit; color: inherit; cursor: pointer; accent-color: #14584b; }
 button, #query { border: 1px solid #c5d3cd; border-radius: 9px; padding: 10px 14px; }
-#print { color: white; background: #133f36; padding-inline: 20px; }
+#pdf { color: white; background: #133f36; padding-inline: 20px; }
 form { flex: 1; position: relative; margin: auto; max-width: 430px; min-width: 0; }
 #query { background: #f3f6f3; width: 100%; cursor: text; }
 #results { position: absolute; width: 100%; top: 105%; box-shadow: 0 6px 12px #16363216; }
 #results button { width: 100%; text-align: left; background: white; }
 #results button:hover, #results button:focus { background: #e6f4ea; }
 .layers label { white-space: nowrap; }
-#opacity { width: 110px; }
+.layers { display: grid; gap: 4px; }
+.layer {
+  display: grid;
+  grid-template-columns: 78px 118px 60px 30px;
+  align-items: center;
+  gap: 8px;
+}
+.layer input[type=range] { width: 100%; margin: 0; }
+.layer select {
+  color: inherit;
+  background: white;
+  border: 1px solid #c5d3cd;
+  border-radius: 6px;
+  padding: 3px;
+  cursor: pointer;
+}
+.layer output { font-size: 12px; font-variant-numeric: tabular-nums; }
+.actions { display: flex; gap: 6px; }
+.actions button { padding: 10px; }
+button:disabled { opacity: .6; cursor: wait; }
 main { position: relative; min-height: 0; flex: 1; z-index: 1; }
 #map { position: absolute; inset: 0; background: #f5f4ed; }
 .osm-tiles { filter: saturate(.43) brightness(1.03); }
@@ -52,16 +71,17 @@ footer { flex-wrap: wrap; gap: 8px 20px; }
 .key { font-size: 13px; white-space: nowrap; }
 .notes { width: 100%; font-size: 11px; color: #49645e; }
 .notes a { color: inherit; }
-@media screen and (max-width: 800px) {
+@media screen and (max-width: 880px) {
   header, footer { padding: 8px; gap: 6px; }
   header { flex-wrap: wrap; }
   .layers { order: 4; width: 100%; justify-content: center; gap: 8px; }
-  #opacity { flex: 1; max-width: 220px; }
+  .layer { grid-template-columns: 76px minmax(60px,1fr) 58px 28px; }
+  .layers { grid-template-columns: minmax(0, 480px); }
   .brand svg { display: none; }
   h1 { font-size: 17px; }
   small { font-size: 8px; }
   #query { font-size: 16px; padding: 8px; }
-  #print { padding: 9px; }
+  .actions button, #pdf { padding: 7px; }
   #legend { order: -1; min-width: 100%; }
   #legend span { font-size: 10px; }
   .notes { font-size: 10px; }
@@ -72,7 +92,7 @@ footer { flex-wrap: wrap; gap: 8px 20px; }
 @media print {
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   body { height: 97vh; }
-  form, .layers, #print, .leaflet-top, #hint, #status, .leaflet-popup-pane { display: none; }
+  form, .layers, .actions, .leaflet-top, #hint, #status, .leaflet-popup-pane { display: none; }
   header, footer { padding: 6px 0; }
   #legend { min-width: 100%; }
   .leaflet-tile { visibility: visible; }
