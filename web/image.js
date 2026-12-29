@@ -74,11 +74,6 @@ async function exportImage() {
   const format = document.querySelector("#format").value.toLowerCase();
   const bounds = mapContainer.getBoundingClientRect();
   const layers = view.layers.map(layer => snapshotLayer(layer, view, bounds));
-  // SparseTiles uses a transparent placeholder outside road coverage.
-  // Leaflet may keep isLoading() true for those even after decoding.
-  if (layers.some(layer => layer.tiles.some(({image}) => !image.complete || !image.naturalWidth))) {
-    return showMessage("Some map tiles are unavailable. Wait for them to load and try again.");
-  }
   const notes = annotations(bounds);
   const job = new AbortController();
   activeJob = job;
@@ -104,7 +99,17 @@ async function exportImage() {
     }
 
     async function render() {
-      await send({action: "start", width, height, format});
+      // A click can arrive before the last visible tile. Wait for those
+      // images only, ignoring Leaflet's transparent coverage placeholders.
+      const pending = layers.flatMap(layer => layer.tiles)
+        .filter(({image}) => !image.complete || !image.naturalWidth);
+      if (pending.length) {
+        showMessage("Waiting for visible tiles…");
+        await Promise.all(pending.map(({image}) => image.decode()));
+        if (statusBox.textContent === "Waiting for visible tiles…") statusBox.hidden = true;
+        job.signal.throwIfAborted();
+      }
+      await send({action: "start", width, height});
       for (const {tiles, ...layer} of layers) {
         await send({action: "layer", ...layer});
         for (let i = 0; i < tiles.length; i += 12) {
