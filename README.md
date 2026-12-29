@@ -6,7 +6,7 @@ Extract the source ZIP into the existing atlas directory, merging web/ with the 
 
 The OSM and grade controls are independent. Each selector changes the tile zoom relative to the map zoom, keeping the visible area fixed. At z−2 and z−1, tiles are enlarged fourfold and twofold. At z+1 and z+2, tiles are displayed at half and quarter width, which can require 4 or 16 times the tile count. Try all five choices at map z15.
 
-Each readout shows the actual source zoom. Grades cover z12–17 and OSM goes up to z19. An option is disabled when it would exceed the layer’s range or duplicate the normal view. If zooming makes a selection unavailable, the selector switches to the nearest available setting. At z17, for example, OSM can still show z+2 while the grades have reached their maximum.
+Each readout shows the actual source zoom. Grades cover z12–17 and OSM goes up to z19. All five offsets stay selectable. Your selection stays fixed when zooming. Only the tile source is limited, so the chosen offset takes full effect again as soon as the tiles are available.
 
 **PDF** exports a centred A5 landscape sheet. It honours visibility and opacity. Export density is independent of the screen selectors. The grade source is the current map zoom plus one, capped at z17. OSM is one level above the grade source. The 7.6 by 4.2 inch map area contains 4560 × 2520 OSM pixels and 2280 × 1260 grade pixels. Print at actual size for 600 and 300 dpi respectively. At map zooms 16–19 the export covers the same area around the centre because the grade tiles end at z17. Street names on the high-density OSM layer can be small. **Print** opens normal browser printing with the screen detail settings.
 

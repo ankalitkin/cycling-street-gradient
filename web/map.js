@@ -70,7 +70,9 @@ function toggleLayer(layer, enabled) {
 // Leaflet uses the map zoom for the tile grid. Halving the display width
 // of each tile doubles both grid coordinates and keeps the map aligned.
 function sourceZoom(layer) {
-  return Math.min(map.getZoom(), layer.options.maxNativeZoom) + layer.options.zoomOffset;
+  const {minNativeZoom = 0, maxNativeZoom, zoomOffset} = layer.options;
+  const gridZoom = Math.max(minNativeZoom, Math.min(map.getZoom(), maxNativeZoom));
+  return gridZoom + zoomOffset;
 }
 
 function bindLayerControls(layer, id, sliderId, firstZoom, lastZoom) {
@@ -106,28 +108,6 @@ function bindLayerControls(layer, id, sliderId, firstZoom, lastZoom) {
     showSteepLabels();
   }
 
-  function refreshChoices() {
-    const zoom = map.getZoom();
-    const normal = Math.min(zoom, lastZoom);
-    // Keep standard Leaflet overzoom at z. Exclude choices that would
-    // silently load the same native tiles as z or another option.
-    for (const option of detail.options) {
-      const offset = Number(option.value);
-      const target = zoom + offset;
-      option.disabled = offset !== 0 &&
-        (target < firstZoom || target > lastZoom || target === normal);
-    }
-    const selected = detail.selectedOptions[0];
-    if (selected.disabled) {
-      const capped = Math.max(firstZoom, Math.min(lastZoom, zoom + Number(selected.value)));
-      detail.value = String(capped === normal ? 0 : capped - zoom);
-    }
-    const onlyNormal = [...detail.options].every(option => option.disabled || option.value === "0");
-    detail.disabled = !toggle.checked || onlyNormal;
-    detail.title = onlyNormal ? "Zoom out to change tile detail" : "Tile detail relative to map z" + zoom;
-    applyDetail();
-  }
-
   slider.oninput = () => {
     layer.setOpacity(slider.valueAsNumber / 100);
     updateReadout();
@@ -137,11 +117,12 @@ function bindLayerControls(layer, id, sliderId, firstZoom, lastZoom) {
     toggleLayer(layer, toggle.checked);
     slider.disabled = !toggle.checked;
     map.closePopup();
-    refreshChoices();
+    updateReadout();
   };
   detail.onchange = applyDetail;
-  map.on("zoomend", refreshChoices);
-  refreshChoices();
+  // Only Leaflet's tile grid is clamped. Keep the requested offset at every zoom.
+  map.on("zoomend", updateReadout);
+  applyDetail();
 }
 
 const bands = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 25];
@@ -157,7 +138,6 @@ function updateHint() {
   let hint = "Tap a line for its grade.";
   if (zoom < 14) hint = "Overview · Zoom in for paths and local grades.";
   else if (zoom < 16) hint = "Zoom in for uphill arrows.";
-  if (map.getZoom() >= 17) hint = "Grades end at z17. Zoom out to z15 for all five detail levels.";
   document.querySelector("#hint").textContent = hint;
 }
 map.on("zoomend", updateHint);
