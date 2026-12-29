@@ -18,7 +18,12 @@ function pdfFrame(sheet, baseAlpha, roadAlpha) {
   const density = Math.min(viewport.x / sheet.width, viewport.y / sheet.height);
   const size = L.point(sheet.width, sheet.height).multiplyBy(density).round();
   const origin = map.project(map.getCenter(), zoom).subtract(size.divideBy(2)).round();
-  return {sheet, zoom, size, origin, baseZoom, gradeZoom, labelScale: currentLabelScale()};
+  // Keep both layers available even if the user pans while the PDF is built.
+  const tiles = new Map();
+  for (const image of mapContainer.querySelectorAll("img.leaflet-tile")) {
+    if (image.src !== L.Util.emptyImageUrl) tiles.set(image.src, image);
+  }
+  return {sheet, zoom, size, origin, baseZoom, gradeZoom, tiles, labelScale: currentLabelScale()};
 }
 
 async function drawMapImage(frame, isBase, opacity) {
@@ -38,25 +43,28 @@ async function drawMapImage(frame, isBase, opacity) {
   }
   context.globalAlpha = opacity;
 
-  // Only request tiles intersecting this single print area. A missing
-  // overlay square is intentional when the coverage manifest omits it.
+  // Empty grade squares have no tile in the coverage manifest.
   const queue = [];
   for (let x = Math.floor(origin.x / 256); x * 256 < origin.x + size.x; x++) {
     for (let y = Math.floor(origin.y / 256); y * 256 < origin.y + size.y; y++) {
       if (!isBase && !tileRows[zoom + "/" + x]?.includes(y)) continue;
       const pattern = isBase ? osmURL : "tiles/{z}/{x}/{y}.png";
-      const url = L.Util.template(pattern, {z: zoom, x, y});
+      const url = new URL(L.Util.template(pattern, {z: zoom, x, y}), document.baseURI).href;
       queue.push({url, left: x * 256 - origin.x, top: y * 256 - origin.y});
     }
   }
 
   async function drawNext() {
     while (queue.length) {
-      const tile = queue.shift();
-      const image = new Image();
-      if (isBase) image.crossOrigin = "anonymous";
-      image.src = tile.url;
-      await image.decode();
+      const tile = queue.pop();
+      let image = frame.tiles.get(tile.url);
+      if (!image) {
+        // Rounding the crop to whole pixels can include an extra edge tile.
+        image = new Image();
+        if (isBase) image.crossOrigin = "anonymous";
+        image.src = tile.url;
+      }
+      if (!image.complete || !image.naturalWidth) await image.decode();
       context.drawImage(image, tile.left, tile.top);
     }
   }
