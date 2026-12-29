@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Würzburg · Gradient atlas</title>
   <link rel="stylesheet" href="vendor/leaflet.css">
-  <link rel="stylesheet" href="style.css?v=5levels">
+  <link rel="stylesheet" href="style.css?v=labels">
   <script defer src="vendor/leaflet.js"></script>
   <script defer src="coverage.js"></script>
   <script defer src="palette.js"></script>
   <script defer src="labels.js"></script>
   <script defer src="search.js"></script>
   <script defer src="inspect.js"></script>
-  <script defer src="map.js?v=fixed-offsets"></script>
+  <script defer src="map.js?v=labels"></script>
   <script defer src="vendor/jspdf.umd.min.js"></script>
-  <script defer src="pdf.js"></script>
+  <script defer src="pdf.js?v=labels"></script>
 </head>
 <body>
   <header>
@@ -54,10 +54,25 @@
         </select>
         <output id="roads-source" aria-label="Grade source zoom"></output>
       </div>
+      <div class="layer label-settings">
+        <label title="Automatic steep-grade percentages on the map and in PDFs">
+          <input id="show-labels" type="checkbox" checked> Labels
+        </label>
+        <select id="label-size" aria-label="Percentage label size on map and PDF">
+          <option value="0">z · Normal</option>
+          <option value="1">z+1 · Small</option>
+          <option value="2">z+2 · Tiny</option>
+        </select>
+        <label for="pdf-dpi" title="Background / grades">PDF dpi</label>
+        <select id="pdf-dpi" aria-label="PDF resolution, OSM and grades in dpi">
+          <option value="150">300/150</option>
+          <option value="300">600/300</option>
+        </select>
+      </div>
     </div>
     <div class="actions">
       <button id="print">Print</button>
-      <button id="pdf" title="A5 landscape · OSM 600 dpi · Grades 300 dpi">PDF</button>
+      <button id="pdf" title="Export A5 landscape with current labels and PDF dpi">PDF</button>
     </div>
   </header>
   <main>

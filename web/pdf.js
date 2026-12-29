@@ -3,23 +3,22 @@
 const sheet = {
   width: 7.6 * 72,
   height: 4.2 * 72,
-  top: 42,
-  gradeDpi: 300,
-  baseDpi: 600
+  top: 42
 };
 
 function pdfFrame() {
   // At z16 and above use the most detailed available grade tiles. Keeping
   // both layers native gives the background exactly twice the resolution.
   const zoom = Math.min(17, map.getZoom() + 1);
-  const size = L.point(sheet.width, sheet.height).multiplyBy(sheet.gradeDpi / 72).round();
+  const gradeDpi = Number(document.querySelector("#pdf-dpi").value);
+  const size = L.point(sheet.width, sheet.height).multiplyBy(gradeDpi / 72).round();
   const centre = map.project(map.getCenter(), zoom);
   const origin = centre.subtract(size.divideBy(2)).round();
-  return { zoom, size, origin };
+  return { zoom, size, origin, gradeDpi, labelStyle: currentLabelStyle() };
 }
 
 async function drawMapImage(frame, isBase, opacity) {
-  const scale = isBase ? sheet.baseDpi / sheet.gradeDpi : 1;
+  const scale = isBase ? 2 : 1;
   const zoom = frame.zoom + Math.log2(scale);
   const origin = frame.origin.multiplyBy(scale);
   const size = frame.size.multiplyBy(scale);
@@ -62,15 +61,17 @@ async function drawMapImage(frame, isBase, opacity) {
 }
 
 function addGradeLabels(doc, frame, left) {
-  if (frame.zoom !== 17) return;
+  if (!frame.labelStyle || frame.zoom !== 17) return;
+  const fontSize = frame.labelStyle.pdfPoints;
+  const height = fontSize + 3;
   const placed = [];
   const first = frame.origin.divideBy(2048).floor();
   const last = frame.origin.add(frame.size).divideBy(2048).floor();
-  doc.setFont("helvetica", "bold").setFontSize(7);
+  doc.setFont("helvetica", "bold").setFontSize(fontSize);
   for (let column = first.x; column <= last.x; column++) {
     for (let row = first.y; row <= last.y; row++) {
       for (const [x, y, grade] of steepLabels[column + "_" + row] || []) {
-        const point = L.point(x, y).subtract(frame.origin).multiplyBy(72 / sheet.gradeDpi);
+        const point = L.point(x, y).subtract(frame.origin).multiplyBy(72 / frame.gradeDpi);
         if (point.x < 14 || point.x > sheet.width - 14 || point.y < 15 || point.y > sheet.height) continue;
         if (placed.some(other => other.distanceTo(point) < 38)) continue;
         placed.push(point);
@@ -78,7 +79,7 @@ function addGradeLabels(doc, frame, left) {
         const width = doc.getTextWidth(label) + 4;
         const centre = left + point.x;
         const bottom = sheet.top + point.y - 2;
-        doc.setFillColor("#ffffff").roundedRect(centre - width/2, bottom - 10, width, 10, 2, 2, "F");
+        doc.setFillColor("#ffffff").roundedRect(centre - width/2, bottom - height, width, height, 2, 2, "F");
         doc.setTextColor("#36213d").text(label, centre, bottom - 3, {align: "center"});
       }
     }

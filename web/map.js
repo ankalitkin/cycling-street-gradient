@@ -230,11 +230,31 @@ window.addEventListener("afterprint", () => map.invalidateSize({ animate: false 
 // Labels stay separate from the PNGs so percentages remain crisp when printed
 // or enlarged. Only inspect the z14 blocks that intersect the visible map.
 const labels = L.layerGroup().addTo(map);
+const labelToggle = document.querySelector("#show-labels");
+const labelSize = document.querySelector("#label-size");
+
+// Scale the badge and its text together. Screen sizes use CSS pixels,
+// while the PDF font uses points and remains sharp at any print density.
+const labelStyles = [
+  { name: "normal", width: 44, height: 18, pdfPoints: 7 },
+  { name: "small", width: 37, height: 15, pdfPoints: 6 },
+  { name: "tiny", width: 30, height: 12, pdfPoints: 5 }
+];
+
+function currentLabelStyle() {
+  return labelToggle.checked ? labelStyles[labelSize.value] : null;
+}
+
+labelToggle.onchange = showSteepLabels;
+labelSize.onchange = showSteepLabels;
+
 function showSteepLabels() {
   labels.clearLayers();
-  if (sourceZoom(overlay) < 17 || !map.hasLayer(overlay) || !overlay.options.opacity) return;
+  const style = currentLabelStyle();
+  if (!style || sourceZoom(overlay) < 17 || !map.hasLayer(overlay) || !overlay.options.opacity) return;
 
   const bounds = map.getBounds();
+  const viewport = map.getSize();
   const first = map.project(bounds.getNorthWest(), 14).divideBy(256).floor();
   const last = map.project(bounds.getSouthEast(), 14).divideBy(256).floor();
   const placed = [];
@@ -245,13 +265,15 @@ function showSteepLabels() {
         const point = map.unproject([east, south], 17);
         if (!bounds.contains(point)) continue;
         const pixel = map.latLngToContainerPoint(point);
+        const margin = style.width / 2 + 2;
+        if (pixel.x < margin || pixel.x > viewport.x - margin || pixel.y < style.height + 6) continue;
         if (placed.some(other => other.distanceTo(pixel) < 93)) continue;
         placed.push(pixel);
         const icon = L.divIcon({
-          className: "steep-label",
+          className: "steep-label " + style.name,
           html: (grade / 10).toFixed(1) + "%",
-          iconSize: [44, 17],
-          iconAnchor: [22, 23]
+          iconSize: [style.width, style.height],
+          iconAnchor: [style.width / 2, style.height + 5]
         });
         L.marker(point, { icon, opacity: overlay.options.opacity, interactive: false, keyboard: false }).addTo(labels);
       }
