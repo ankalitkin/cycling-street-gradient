@@ -1,42 +1,39 @@
-// Physical page geometry in PDF points. Each image keeps its native tile density.
-const sheet = {
-  width: 7.6 * 72,
-  height: 4.2 * 72,
-  top: 42
-};
-
-function pdfFrame() {
-  // Crop the visible map symmetrically to the printable aspect ratio.
-  // Snapshot both source levels before any asynchronous image loads.
-  const viewport = map.getSize();
-  const pixelsPerPoint = Math.min(viewport.x / sheet.width, viewport.y / sheet.height);
-  const size = L.point(sheet.width, sheet.height).multiplyBy(pixelsPerPoint);
-  const zoom = map.getZoom();
-  const origin = map.project(map.getCenter(), zoom).subtract(size.divideBy(2));
+// Fixed margins keep the original A5 drawing area on the smallest page.
+function pageFrame(doc) {
+  const page = doc.internal.pageSize;
   return {
-    zoom, size, origin, pixelsPerPoint,
-    baseZoom: sourceZoom(osm),
-    gradeZoom: sourceZoom(overlay),
-    labelScale: currentLabelScale()
+    width: page.getWidth() - (595.28 - 7.6 * 72),
+    height: page.getHeight() - (419.53 - 4.2 * 72),
+    top: 42
   };
+}
+
+function pdfFrame(sheet, baseAlpha, roadAlpha) {
+  // Snap the crop to the coarser active pixel grid. The other grid is an
+  // integer multiple, so both canvases have exact, aligned pixel edges.
+  const baseZoom = sourceZoom(osm);
+  const gradeZoom = sourceZoom(overlay);
+  const zoom = baseAlpha && roadAlpha ? Math.min(baseZoom, gradeZoom) : baseAlpha ? baseZoom : gradeZoom;
+  const viewport = map.getSize().multiplyBy(2 ** (zoom - map.getZoom()));
+  const density = Math.min(viewport.x / sheet.width, viewport.y / sheet.height);
+  const size = L.point(sheet.width, sheet.height).multiplyBy(density).round();
+  const origin = map.project(map.getCenter(), zoom).subtract(size.divideBy(2)).round();
+  return {sheet, zoom, size, origin, baseZoom, gradeZoom, labelScale: currentLabelScale()};
 }
 
 async function drawMapImage(frame, isBase, opacity) {
   const zoom = isBase ? frame.baseZoom : frame.gradeZoom;
   const scale = 2 ** (zoom - frame.zoom);
   const origin = frame.origin.multiplyBy(scale);
-  const extent = frame.size.multiplyBy(scale);
-  const size = extent.round();
+  const size = frame.size.multiplyBy(scale);
   const canvas = document.createElement("canvas");
   canvas.width = size.x;
   canvas.height = size.y;
   const context = canvas.getContext("2d");
 
-  // Compensate for fractional pixels at the page edges.
-  context.scale(size.x / extent.x, size.y / extent.y);
   if (isBase) {
     context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, extent.x, extent.y);
+    context.fillRect(0, 0, size.x, size.y);
     context.filter = "saturate(43%) brightness(103%)";
   }
   context.globalAlpha = opacity;
@@ -44,8 +41,8 @@ async function drawMapImage(frame, isBase, opacity) {
   // Only request tiles intersecting this single print area. A missing
   // overlay square is intentional when the coverage manifest omits it.
   const queue = [];
-  for (let x = Math.floor(origin.x / 256); x * 256 < origin.x + extent.x; x++) {
-    for (let y = Math.floor(origin.y / 256); y * 256 < origin.y + extent.y; y++) {
+  for (let x = Math.floor(origin.x / 256); x * 256 < origin.x + size.x; x++) {
+    for (let y = Math.floor(origin.y / 256); y * 256 < origin.y + size.y; y++) {
       if (!isBase && !tileRows[zoom + "/" + x]?.includes(y)) continue;
       const pattern = isBase ? osmURL : "tiles/{z}/{x}/{y}.png";
       const url = L.Util.template(pattern, {z: zoom, x, y});
@@ -68,6 +65,7 @@ async function drawMapImage(frame, isBase, opacity) {
 }
 
 function addGradeLabels(doc, frame, left) {
+  const {sheet} = frame;
   const scale = frame.labelScale;
   if (!scale || frame.gradeZoom < 17) return;
   const fontSize = 7 * scale;
@@ -85,7 +83,8 @@ function addGradeLabels(doc, frame, left) {
   for (let column = first.x; column <= last.x; column++) {
     for (let row = first.y; row <= last.y; row++) {
       for (const [x, y, grade] of steepLabels[column + "_" + row] || []) {
-        const point = L.point(x, y).subtract(origin).divideBy(toLabelPixels * frame.pixelsPerPoint);
+        const offset = L.point(x, y).subtract(origin).divideBy(toLabelPixels);
+        const point = L.point(offset.x * sheet.width / frame.size.x, offset.y * sheet.height / frame.size.y);
         if (point.x < 14 || point.x > sheet.width - 14 || point.y < 15 || point.y > sheet.height) continue;
         if (placed.some(other => other.distanceTo(point) < 38)) continue;
         placed.push(point);
@@ -101,6 +100,7 @@ function addGradeLabels(doc, frame, left) {
 }
 
 function addFurniture(doc, frame, left) {
+  const {sheet} = frame;
   const right = left + sheet.width;
   const bottom = sheet.top + sheet.height;
   doc.setTextColor("#153f38").setFont("helvetica", "bold").setFontSize(17);
@@ -135,14 +135,16 @@ function addFurniture(doc, frame, left) {
 
 async function exportPdf() {
   const button = document.querySelector("#pdf");
-  const frame = pdfFrame();
+  const format = document.querySelector("#paper").value;
   const baseAlpha = map.hasLayer(osm) ? osm.options.opacity : 0;
   const roadAlpha = map.hasLayer(overlay) ? overlay.options.opacity : 0;
   if (!baseAlpha && !roadAlpha) return showMessage("Enable a layer before exporting.");
   button.disabled = true;
   button.textContent = "PDF…";
   try {
-    const doc = new window.jspdf.jsPDF({orientation: "landscape", unit: "pt", format: "a5", compress: true});
+    const doc = new window.jspdf.jsPDF({orientation: "landscape", unit: "pt", format: format.toLowerCase(), compress: true});
+    const sheet = pageFrame(doc);
+    const frame = pdfFrame(sheet, baseAlpha, roadAlpha);
     const left = (doc.internal.pageSize.getWidth() - sheet.width) / 2;
     for (const [isBase, alpha] of [[true, baseAlpha], [false, roadAlpha]]) {
       if (!alpha) continue;
@@ -152,13 +154,13 @@ async function exportPdf() {
     }
     if (roadAlpha) addGradeLabels(doc, frame, left);
     addFurniture(doc, frame, left);
-    doc.save("Wurzburg-atlas.pdf");
+    doc.save("Wurzburg-atlas-" + format + ".pdf");
   } catch (error) {
     console.error(error);
     showMessage("PDF unavailable. Run python serve.py, check OSM connectivity and retry.");
   } finally {
     button.disabled = false;
-    button.textContent = "PDF";
+    button.textContent = "Save PDF";
   }
 }
 
