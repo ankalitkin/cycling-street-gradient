@@ -1,81 +1,101 @@
-# Würzburg gradient atlas · Leaflet edition
+# Würzburg gradient atlas
 
-## Update an existing atlas
+A street-by-street map for choosing a climb on a conventional bicycle or a loaded cargo e-bike. Use it to compare the next few turns, inspect a particular ramp or print a colour map before a ride.
 
-Extract the source ZIP into the existing atlas directory, merging web/ with the existing web/ folder. Keep the existing tiles, details, coverage.js, palette.js, labels.js and search.js. No rebuild or Python package installation is needed for this update. Launch with `python serve.py` or use an HTTP(S) static host. Browsers can restrict PDF generation from local file URLs.
+The atlas grew out of grocery deliveries in Würzburg. The stops were already in order. The decision still open at an intersection was whether to take the short climb or ride farther on gentler streets. A rider can weigh the load, remaining energy, time and traffic they see. The atlas supplies the missing piece of that decision, the local slope and which way is uphill.
 
-The OSM and grade controls are independent. Each selector changes the tile zoom relative to the map zoom, keeping the visible area fixed. At z−2 and z−1, tiles are enlarged fourfold and twofold. At z+1 and z+2, tiles are displayed at half and quarter width, which can require 4 or 16 times the tile count. Try all five choices at map z15.
+**Terrain artifacts can still occur.** A single dark patch deserves a closer look. Stop riding before interacting with the map and check the street, signs and surface before committing to a route.
 
-Each readout shows the actual source zoom. Grades cover z12–17 and OSM goes up to z19. All five offsets stay selectable. Your selection stays fixed when zooming. Only the tile source is limited, so the chosen offset takes full effect again as soon as the tiles are available.
+[Developer guide](DEVELOPER.md) · [Change history](CHANGELOG.md)
 
-**Labels** controls automatic steep-grade percentages on the map, browser printout and PDF. At z, z+1 and z+2 the entire badge is respectively 100%, 50% and 25% of its original width and height. Browser text scales from 12 to 6 to 3 pixels. PDF text scales from 7 to 3.5 to 1.75 points. The two smaller settings can be hard to read on paper. Turning labels off leaves tap-to-inspect available.
+## Open the right files
 
-**PDF** exports the largest centred crop of the visible map that fits the A5 landscape map frame. Both layers use their actual tile zooms, visibility and opacity. Their effective print resolution follows from the native tile pixels covering this area and the 7.6 by 4.2 inch frame. Changing the layer offsets changes detail while keeping the same geographic area. Changing the browser dimensions or map zoom can change the area. Percentage labels appear with grade tiles at z17. **Print** opens the normal browser print dialog.
+| What you have | How to use it |
+| --- | --- |
+| A running preview | Open it in a current browser. The preview depends on the cloud workspace. |
+| A complete viewer with a populated `web/tiles/` and `web/details/` | Extract the whole folder. Run `python serve.py` from its root. On Windows, `py serve.py` also works if the Python launcher is installed. |
+| The original `Wurzburg-Leaflet.zip` and a later source update | Extract the viewer first. Copy the updated source over it, merging the two `web/` directories. Keep the existing tiles, details and generated data scripts. The first viewer archive predates the final controls. |
+| Only source, a Git bundle or `map.bin` | These are developer inputs. Follow the build instructions in `DEVELOPER.md` or obtain the populated viewer. |
+| Only `Wurzburg-XYZ.zip` | This is the transparent image layer for another map. It has no search, inspection panel or application. |
 
-The example uses a 1140 × 630 pixel crop at map zoom 17, OSM z+1, grades z and labels z. Printed at actual size, that gives 300 dpi for OSM and 150 dpi for grades.
+The local launcher uses standard Python 3, opens a browser and serves the files on this computer only. Leave its terminal open. Press Ctrl+C to stop it. For basic viewing you can also open `index.html` directly. Use the launcher for PDF export because browsers can restrict image access from local files.
 
-## Open the map
+With a complete local copy, grades, labels, search and inspection work offline. Uncheck **OSM** when offline. With OSM enabled, your browser requests background images for the viewed area from OpenStreetMap. Street searches run on your device. There is no account, trip recording or live traffic feed.
 
-Extract the entire Wurzburg-Leaflet.zip. Open index.html with a recent browser. The colour overlay, labels, search and inspection work locally. The standard OpenStreetMap background needs internet access. If the browser restricts local files, run `python serve.py` from the extracted folder. This uses only the Python standard library, serves the map on loopback and opens a browser tab. On a static web host, publish the contents of web/ together.
+## Try a comparison
 
-Search for a street or district. Zoom 12 shows main roads, 13 adds local streets and 14 adds paths and steps as dashed lines. From zoom 16, chevrons point uphill at local grades of at least 2%. At zoom 17, selected steep stretches get a percentage label. Levels 18 and 19 enlarge the z17 tiles. Tap a line at zoom 14 or closer for the signed direction and grade. Use the slider to reveal base-map labels. Switch OSM off to see just the grades. For a printout, wait for the background to load, choose Print and select colour and landscape.
+1. Search for **Leistenstraße**. Typing **Leistenstrasse** also works. Pick the result near your intended area.
+2. Zoom out enough to see the streets on both sides of the climb. Follow the colours along each option. Look for an uninterrupted stretch of steep colour and check its length against the scale bar.
+3. Check the chevrons. If they point against your intended direction, that section is downhill for you. A steep descent can also matter on a loaded bicycle.
+4. Zoom in and tap several places along the same line. Check the street name or path type in the popup. At junctions and beside parallel footways, a tap may pick the neighbouring line.
+5. Turn **Grades** off briefly to read the underlying street layout. Restore the layer and lower the OSM opacity if the road colours are hard to distinguish.
 
-## Use the transparent tiles separately
+### Read the grade
 
-Wurzburg-XYZ.zip contains only the overlay and this readme. Each 256 × 256 indexed PNG has an alpha channel. Coordinates use standard XYZ (north at y = 0), Web Mercator EPSG:3857, zooms 12 through 17. Empty tiles are omitted. After extracting into a tiles directory, a Leaflet layer can use:
+A grade of 12% means 12 metres of vertical rise over 100 metres of horizontal travel if that slope continues. A local reading does not imply the climb lasts 100 metres. Colours show magnitude in either direction. A result such as “12.4% uphill W” means the ground rises towards the west.
 
-```js
-L.tileLayer("tiles/{z}/{x}/{y}.png", {
-  minZoom: 12,
-  maxNativeZoom: 17,
-  maxZoom: 19,
-  errorTileUrl: L.Util.emptyImageUrl,
-  attribution: "© OpenStreetMap contributors (ODbL) · DGM1 © Bayerische Vermessungsverwaltung (CC BY 4.0)"
-}).addTo(map);
-```
+| Visual cue | Meaning |
+| --- | --- |
+| Solid coloured line | Road, track, cycleway or another mapped way |
+| Dashed coloured line | Footway, path, pedestrian way, steps or similar feature |
+| Chevron | Points uphill at the marked spot, from 2% upwards |
+| Percentage badge | A selected reading on a sustained steep section. It can differ from the maximum or average. |
+| Grey on a mapped line | Terrain data unavailable |
+| No coloured line | Check zoom, coverage and layer settings. A blank street gives no assurance that it is flat. |
 
-The packaged viewer checks a tile manifest first. Percentage labels and tap details are separate from the PNGs. The colour boundaries in percent are 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20 and 25. Each boundary starts a new band. Darkest is 25% or more. Grey indicates unavailable terrain.
+The colour scale uses two-percentage-point bands up to 20%. The lower boundary is included. For example, exactly 14% starts the crimson band.
 
-## What the numbers mean
+| Grade | Colour | Grade | Colour |
+| --- | --- | --- | --- |
+| 0–2% | Muted teal | 12–14% | Red |
+| 2–4% | Green | 14–16% | Crimson |
+| 4–6% | Yellow-green | 16–18% | Magenta |
+| 6–8% | Yellow | 18–20% | Purple |
+| 8–10% | Amber | 20–25% | Dark violet |
+| 10–12% | Orange | 25% and above | Near black |
 
-The network covers the Lower Franconia extract within ETRS89 / UTM 32N coordinates 549000–586000 E and 5496000–5534000 N. The regional border cuts off coverage in the southwest. The data includes private and restricted ways and stairs. Verify access before riding.
+## Adjust the map
 
-For each crossed 1 m terrain cell, calculate the rise to the east and north neighbours. Project those two slopes onto the road direction and store the result in tenths of a percentage point. Keep the original grid. Very short grid crossings count as individual observations. A centred median of 15 signed readings removes isolated spikes. It resets at missing data and OSM way boundaries. Near endpoints, reflect the samples. For shorter runs, use the largest available odd window. This has a variable physical reach and can suppress short ramps.
+The map zoom **z** determines the area you see. Each of the **OSM** and **Grades** rows has a visibility switch, an opacity slider and its own detail selector. The selector changes the level of detail within that area.
 
-The values describe terrain along a mapped centreline. Bridges, tunnels, kerbs, walls and position errors can cause large discrepancies with the riding surface. Arrows indicate the local ascent direction, not a legal direction of travel. At lower zoom levels several different slopes can occupy the same pixel.
+| Setting | Appearance at the same map scale |
+| --- | --- |
+| z−2 / z−1 | Lower-detail tiles enlarged four times / twice. Lines and lettering appear bigger. |
+| z | Native detail for the map zoom where available |
+| z+1 / z+2 | Higher-detail tiles at half / quarter width. More features can fit, with finer lines and smaller lettering. |
 
-## Read and rebuild the source
+**Your selection stays put as you zoom.** The number beside it reports the actual tile level. Grades cover z12–17 and OSM goes up to z19. At map z16, Grades z+1 and z+2 both show z17. OSM z+2 still reaches z18. At map z15 you can compare all five offsets on both layers.
 
-Use the source ZIP and the separate map.bin input. Generated data, Leaflet's distribution and application logic are kept separate. Start with web/map.js for Leaflet controls, web/inspect.js for point lookup and pipeline/render.py for tile styling. The raw database is gzip-compressed JSON metadata on one line followed by signed little-endian 16-bit grades. Missing values use −32768.
+Use the actual **Grades** readout to know what is visible.
 
-Use Python 3.12 from the source directory. Use an empty cache/ and fresh web/tiles and web/details directories for a new area to avoid stale tiles.
+| Source level | Features |
+| --- | --- |
+| z12 | Main roads |
+| z13 | Other roads and tracks |
+| z14–15 | Dashed walking routes and tap inspection |
+| z16 | Uphill arrows as well |
+| z17 | Automatic steep-grade labels when enabled |
 
-```sh
-python -m venv .venv
-. .venv/bin/activate
-python -m pip install -r requirements.txt
-python pipeline/prepare.py
-python pipeline/render.py
-python pipeline/details.py
-python pipeline/labels.py
-python pipeline/manifest.py
-python pack.py
-python serve.py
-```
+Switch off **Labels** to hide the automatic percentages while keeping tap inspection. The label selector scales the entire badge independently of the map layers. Choose **z** for full size, **z+1** for half width and height, or **z+2** for one quarter. The smallest labels can be difficult to read on paper.
 
-To refresh map.bin from upstream, run the following before prepare.py. This downloads several GB, requires curl, and needs roughly 8 GB of available memory. Check terrain/missing.txt. Tiles outside Bavaria are expected to be unavailable. Only load network.pkl created locally by extract.py.
+## Print or export
 
-```sh
-python fetch.py
-curl -fL https://download.geofabrik.de/europe/germany/bayern/unterfranken/unterfranken-latest.osm.pbf -o region.osm.pbf
-python extract.py region.osm.pbf
-python build.py terrain
-```
+**Print** uses the browser print dialog. **PDF** downloads one A5 landscape sheet, cropping the visible map symmetrically around its centre to fit the frame. Position the important streets near the centre, wait for the images to load and check the saved sheet before printing.
 
-## Credits
+PDF uses the actual layer zooms, visibility, opacity and label settings. The print resolution follows from the visible area and the source zooms. There is no DPI control. For the example sheet we used map z17, OSM z+1, Grades z and full-size labels. A 1140 × 630 pixel crop gives 300 dpi for OSM and 150 dpi for grades at actual size. A different window size can change the crop and resolution. Use colour and print at actual size to reproduce the example.
 
-- Geometry and place names © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), obtained via Geofabrik. Derived database under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
-- Modified elevation data from [DGM1](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1) © Bayerische Vermessungsverwaltung, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-- Leaflet 1.9.4 is bundled under its BSD licence in web/vendor/LICENSE. The viewer fetches standard OSM background tiles on demand. See the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
+## Where errors can appear
 
-- PDF export uses jsPDF 4.2.1, bundled under its MIT licence in web/vendor/jspdf.LICENSE.
+- **Coverage.** The target is Würzburg and roughly 10 km beyond the city. The extract is rectangular and ends at the regional boundary. Nine mapped sections in the southwest have some missing elevation in the frozen data.
+- **Terrain and pavement.** The Bavarian model describes bare ground on a 1 m grid. Bridges, tunnels, retaining walls, cuttings and kerbs can produce misleading slopes. A small shift in the mapped centreline can put the calculation on a bank beside the road.
+- **Filtering.** A median of up to 15 consecutive readings reduces isolated spikes. It can also hide short ramps. The physical distance varies, and a longer error can survive. One decimal place is display precision, not a guarantee of accuracy.
+- **Access.** Walking paths, stairs, private ways and restricted roads can appear. Check whether riding is allowed and whether a cargo bike fits. Arrows show slope only. The live background can be newer than the stored network.
+- **Suspicious reading.** Inspect both sides of the spot, check the selected road name and compare with local knowledge. If reporting it, include the street, nearest junction, uphill direction, the two source zooms and a screenshot.
+
+If the background disappears, check the connection and OSM switch. If grades or search are missing, check that the full atlas was extracted. For a failed PDF, run the local launcher and try with OSM off to isolate a background loading issue.
+
+## Data and credits
+
+Roads and places © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), obtained through [Geofabrik](https://download.geofabrik.de/europe/germany/bayern/unterfranken.html). The derived database is available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Terrain grades are derived from [DGM1](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1) © Bayerische Vermessungsverwaltung, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Keep these credits with shared maps.
+
+The viewer uses Leaflet 1.9.4 and jsPDF 4.2.1. Their licence files ship in `web/vendor/`. See the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/) for online background use.
