@@ -85,11 +85,12 @@ function addGradeLabels(doc, frame, left) {
       for (const [x, y, grade] of steepLabels[column + "_" + row] || []) {
         const offset = L.point(x, y).subtract(origin).divideBy(toLabelPixels);
         const point = L.point(offset.x * sheet.width / frame.size.x, offset.y * sheet.height / frame.size.y);
-        if (point.x < 14 || point.x > sheet.width - 14 || point.y < 15 || point.y > sheet.height) continue;
-        if (placed.some(other => other.distanceTo(point) < 38)) continue;
-        placed.push(point);
         const label = (grade / 10).toFixed(1) + "%";
         const width = doc.getTextWidth(label) + 4 * scale;
+        const margin = Math.max(14, width / 2);
+        if (point.x < margin || point.x > sheet.width - margin || point.y < Math.max(15, 12 * scale) || point.y > sheet.height) continue;
+        if (placed.some(other => other.distanceTo(point) < Math.max(38, 30 * scale))) continue;
+        placed.push(point);
         const centre = left + point.x;
         const bottom = sheet.top + point.y - 2 * scale;
         doc.setFillColor("#ffffff").roundedRect(centre - width/2, bottom - height, width, height, radius, radius, "F");
@@ -134,6 +135,7 @@ function addFurniture(doc, frame, left) {
 }
 
 async function exportPdf() {
+  if (!zoomWarning.hidden) return showMessage(zoomWarning.textContent);
   const button = document.querySelector("#pdf");
   const format = document.querySelector("#paper").value;
   const baseAlpha = map.hasLayer(osm) ? osm.options.opacity : 0;

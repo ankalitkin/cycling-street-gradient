@@ -62,6 +62,8 @@ The colour scale uses two-percentage-point bands up to 20%. The lower boundary i
 
 The map zoom **z** determines the area you see. A wheel gesture or a click on + or − changes the zoom by one level. Each of the **OSM** and **Grades** rows has a visibility switch, an opacity slider and its own detail slider. The slider changes the level of detail within that area.
 
+Leave **Absolute zoom** unchecked to use relative offsets (the default).
+
 | Setting | Appearance at the same map scale |
 | --- | --- |
 | z−2 / z−1 | Lower-detail tiles enlarged four times / twice. Lines and lettering appear bigger. |
@@ -69,6 +71,10 @@ The map zoom **z** determines the area you see. A wheel gesture or a click on + 
 | z+1 / z+2 | Higher-detail tiles at half / quarter width. More features can fit, with finer lines and smaller lettering. |
 
 **Your selection stays put as you zoom.** The number beside it reports the actual tile level. Grades cover z12–18 and OSM goes up to z19. At map z17, Grades z+1 and z+2 both show z18. OSM z+2 still reaches z19. At map z16 you can compare all five offsets on both layers.
+
+Check **Absolute zoom** to fix all three levels. OSM offers z12–19, Grades z12–18 and Labels z12–21. The first switch uses the current source levels within these ranges. Each mode remembers its settings until you reload the page. These settings apply to the map, PNG, JPG and PDF.
+
+For example, set OSM to z16, Grades to z17 and Labels to z17. At map z16 the percentage badges are half size. Zoom in to z17 and they become full size, while both tile sources stay fixed. Label levels z20 and z21 are size settings that allow smaller badges at map z19. When the selected level would require too many tiles, the map pauses that layer and shows how far to zoom in to resume viewing and exporting.
 
 Use the actual **Grades** readout to know what is visible.
 
@@ -81,7 +87,7 @@ Use the actual **Grades** readout to know what is visible.
 | z17 | Automatic steep-grade labels when enabled |
 | z18 | Finer drawing of the same terrain measurements, including paths, arrows and labels |
 
-Switch off **Labels** to hide the automatic percentages while keeping tap inspection. The label slider scales the entire badge independently of the map layers. Choose **z** for full size, **z+1** for half width and height, or **z+2** for one quarter. The smallest labels can be difficult to read on paper.
+Switch off **Labels** to hide the automatic percentages while keeping tap inspection. The label slider scales the entire badge independently of the map layers. In relative mode choose **z** for full size, **z+1** for half width and height, or **z+2** for one quarter. The smallest labels can be difficult to read on paper.
 
 ## Print or export
 

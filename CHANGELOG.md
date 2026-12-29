@@ -4,6 +4,11 @@
 
 The project has no release tags. Entries run from newest to oldest and refer to commits in the reattributed history. Earlier interfaces, defaults and export methods are included to explain the decisions. Use the user guide for current behaviour.
 
+## Absolute zoom
+
+- Added one checkbox for OSM, Grades and Labels. Fixed levels and relative offsets are remembered separately for the current page and used in every export format.
+- Added a warning and automatic pause for fixed levels that would request an oversized tile grid.
+
 ## Inline controls and native-resolution exports
 
 - Restored the inline viewer, then added detail sliders, a bicycle logo and a source link. Wheel gestures advance one zoom step.
