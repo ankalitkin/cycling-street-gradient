@@ -4,13 +4,6 @@
 
 The project has no release tags. Entries run from newest to oldest and refer to commits in the reattributed history. Earlier interfaces, defaults and export methods are included to explain the decisions. Use the user guide for current behaviour.
 
-## Single-image downloads and paper sizes
-
-- Added full-view PNG and JPG downloads at one native tile zoom, with attribution below the map.
-- Added landscape PDF sizes A5 through A0 and retained independent PDF layer zooms.
-- Grouped controls under Layers and Export, replaced zoom selectors with sliders, and added a bicycle icon and GitHub link.
-- Removed the obsolete multipart ZIP download page.
-
 ## Native z18 and GitHub Pages
 
 - Rendered 93,777 additional transparent z18 tiles across the existing Würzburg region. The previous levels, elevation data and 15-reading median remain unchanged.

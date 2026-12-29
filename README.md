@@ -60,7 +60,7 @@ The colour scale uses two-percentage-point bands up to 20%. The lower boundary i
 
 ## Adjust the map
 
-Open **Layers** to adjust the map. The map zoom **z** determines the area you see. Each of the **OSM** and **Grades** rows has a visibility switch, an opacity slider and its own detail slider. The slider changes the level of detail within that area.
+The map zoom **z** determines the area you see. Each of the **OSM** and **Grades** rows has a visibility switch, an opacity slider and its own detail selector. The selector changes the level of detail within that area.
 
 | Setting | Appearance at the same map scale |
 | --- | --- |
@@ -81,17 +81,13 @@ Use the actual **Grades** readout to know what is visible.
 | z17 | Automatic steep-grade labels when enabled |
 | z18 | Finer drawing of the same terrain measurements, including paths, arrows and labels |
 
-Switch off **Labels** to hide the automatic percentages while keeping tap inspection. The label slider scales the entire badge independently of the map layers. Choose **z** for full size, **z+1** for half width and height, or **z+2** for one quarter. The smallest labels can be difficult to read on paper.
+Switch off **Labels** to hide the automatic percentages while keeping tap inspection. The label selector scales the entire badge independently of the map layers. Choose **z** for full size, **z+1** for half width and height, or **z+2** for one quarter. The smallest labels can be difficult to read on paper.
 
 ## Print or export
 
-Open **Export** to see the image dimensions and native zoom. **PNG** (lossless) and **JPG** (lossy) each download the full view as one file with credits below the map. Pick PNG for sharp lines and lettering. Use the local launcher or GitHub Pages for downloads.
+**Print** uses the browser print dialog. **PDF** downloads one A5 landscape sheet, cropping the visible map symmetrically around its centre to fit the frame. Position the important streets near the centre, wait for the images to load and check the saved sheet before printing.
 
-For a single image, both visible layers need the same pixel grid. The atlas fetches both at the higher selected source zoom, capped at z18 when Grades are visible. OSM alone can reach z19. For example, at map z16 with OSM z+1 and Grades z, the image uses z17 for both. Each tile pixel occupies one output pixel. To export fewer pixels, lower both detail sliders or shrink the window. Very large images may exceed browser memory.
-
-**Print current view** uses the browser print dialog. For **PDF**, choose A5 (default) through A0 in the paper dropdown. PDF downloads one landscape sheet, cropping the visible map symmetrically around its centre to fit the frame. Position the important streets near the centre, wait for the images to load and check the saved sheet before printing.
-
-PDF uses the actual layer zooms, visibility, opacity and label settings. The print resolution follows from the visible area and the source zooms. There is no DPI control. For the A5 example sheet we used map z17, OSM z+1, Grades z and full-size labels. A 1140 × 630 pixel crop gives 300 dpi for OSM and 150 dpi for grades at actual size. A different window size can change the crop and resolution. Use colour and print at actual size to reproduce the example.
+PDF uses the actual layer zooms, visibility, opacity and label settings. The print resolution follows from the visible area and the source zooms. There is no DPI control. For the example sheet we used map z17, OSM z+1, Grades z and full-size labels. A 1140 × 630 pixel crop gives 300 dpi for OSM and 150 dpi for grades at actual size. A different window size can change the crop and resolution. Use colour and print at actual size to reproduce the example.
 
 ## Where errors can appear
 

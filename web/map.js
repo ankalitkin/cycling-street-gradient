@@ -75,10 +75,6 @@ function sourceZoom(layer) {
   return gridZoom + zoomOffset;
 }
 
-function offsetName(value) {
-  return value > 0 ? "z+" + value : value < 0 ? "z−" + Math.abs(value) : "z";
-}
-
 function bindLayerControls(layer, id, sliderId, firstZoom, lastZoom) {
   const toggle = document.getElementById(id);
   const slider = document.getElementById(sliderId);
@@ -87,10 +83,8 @@ function bindLayerControls(layer, id, sliderId, firstZoom, lastZoom) {
 
   function updateReadout() {
     const zoom = sourceZoom(layer);
-    const requested = offsetName(detail.valueAsNumber);
-    detail.setAttribute("aria-valuetext", requested);
-    document.getElementById(sliderId + "-value").value = slider.value + "%";
-    source.value = toggle.checked ? requested + " · z" + zoom : "off";
+    const limit = zoom === lastZoom ? " max" : zoom === firstZoom ? " min" : "";
+    source.value = toggle.checked ? "z" + zoom + limit : "off";
     source.title = "Map z" + map.getZoom() + " · Available tiles z" + firstZoom + "–" + lastZoom;
     slider.title = slider.value + "% opacity";
   }
@@ -125,7 +119,7 @@ function bindLayerControls(layer, id, sliderId, firstZoom, lastZoom) {
     map.closePopup();
     updateReadout();
   };
-  detail.oninput = applyDetail;
+  detail.onchange = applyDetail;
   // Only Leaflet's tile grid is clamped. Keep the requested offset at every zoom.
   map.on("zoomend", updateReadout);
   applyDetail();
@@ -229,10 +223,7 @@ document.addEventListener("pointerdown", event => {
   if (!event.target.closest("form")) results.replaceChildren();
 });
 
-document.querySelector("#print").onclick = () => {
-  document.querySelector("#exports").hidePopover();
-  window.print();
-};
+document.querySelector("#print").onclick = () => window.print();
 window.addEventListener("beforeprint", () => map.invalidateSize({ animate: false }));
 window.addEventListener("afterprint", () => map.invalidateSize({ animate: false }));
 
@@ -249,14 +240,11 @@ function currentLabelScale() {
 }
 
 labelToggle.onchange = showSteepLabels;
-labelSize.oninput = showSteepLabels;
+labelSize.onchange = showSteepLabels;
 
 function showSteepLabels() {
   labels.clearLayers();
   const scale = currentLabelScale();
-  const sizeText = offsetName(labelSize.valueAsNumber) + " · " + 100 * 2 ** -labelSize.valueAsNumber + "%";
-  labelSize.setAttribute("aria-valuetext", sizeText);
-  document.querySelector("#label-value").value = scale ? sizeText : "off";
   const width = 44 * scale;
   const height = 18 * scale;
   if (!scale || sourceZoom(overlay) < 17 || !map.hasLayer(overlay) || !overlay.options.opacity) return;

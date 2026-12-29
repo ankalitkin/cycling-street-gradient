@@ -16,3 +16,4 @@ web/labels.js
 Wurzburg-preview.png
 
 preview/*
+!preview/download.html

@@ -33,7 +33,7 @@ Bavarian DGM1  → fetch.py   → terrain/ ───┴→ build.py → map.bin
 web/index.html + local scripts, vendor libraries and generated assets
        ├─ map.js     → Leaflet, OSM background, grade tiles, badges, search
        ├─ inspect.js → on-demand point lookup
-       └─ pdf.js     → single-grid PNG/JPG or layered PDF with vector annotations
+       └─ pdf.js     → two native-resolution images and vector annotations
 ```
 
 | Responsibility | Technology and location |
@@ -156,9 +156,7 @@ The palette has twelve grade bands starting at 0, 2, 4, 6, 8, 10, 12, 14, 16, 18
 
 Labels appear at actual grade source z17 and z18. Browser placement excludes edges and nearby labels within 93 screen pixels. A child element scales by `2^(-k)`, leaving Leaflet's positioning transform intact. The PDF uses its own 38-point spacing and label margins, so visible labels need not match one for one.
 
-`web/pdf.js` snapshots the viewport, source zooms, label scale and opacities at export. Paper sizes A5 through A0 use fixed margins in points. The A5 landscape map frame is 7.6 × 4.2 inches. The largest centred crop with that aspect ratio is projected into each source grid separately. A layer's image width is approximately the viewport crop width times `2^(sourceZoom − mapZoom)`. For A5, divide by 7.6 for horizontal pixels per printed inch. Each image is assembled at native density on a separate canvas. The PDF adds vector text, scale, legend and credits. The OSM image is desaturated. Automatic label size follows its own selector. The **Print current view** button uses browser print CSS.
-
-For PNG/JPG, `rasterFrame` chooses a shared native grid and rounds its origin and dimensions to whole pixels. `drawMapImage` paints each decoded tile directly onto a single canvas. The clip prevents edge tiles from covering the attribution strip. Raster and PDF labels use the same z17 anchors with different spacing. To check for resampling, turn off Labels and OSM, set Grades to 100%, and compare the PNG above the credits with the original tiles composited over white at that integer origin.
+`web/pdf.js` snapshots the viewport, source zooms, label scale and opacities at export. The A5 landscape map frame is 7.6 × 4.2 inches. The largest centred crop with that aspect ratio is projected into each source grid separately. A layer's image width is approximately the viewport crop width times `2^(sourceZoom − mapZoom)`. Divide by 7.6 for horizontal pixels per printed inch. Each image is assembled at native density on a separate canvas. The PDF adds vector text, scale, legend and credits. The OSM image is desaturated. Automatic label size follows its own selector. The **Print** button instead uses browser print CSS.
 
 ## Verification and diagnosis
 
@@ -195,6 +193,7 @@ The refactored raw builder was compared with the original on the same input. Way
 | Grey strip, invisible tile or stale colour | Distinguish sentinel values from missing manifest entries. Compare the block, PNG, palette and lookup from the same build. Check `terrain/missing.txt`. |
 | Different popup and apparent line colour | Zoom to the nearest single line. Inspect projected interval and sign, then check raster overlap and palette thresholds. The popup never samples PNG pixels. |
 | No background or failed PDF | Check the live tile service, browser console, TLS trust and canvas CORS. Test via `serve.py` and with OSM off. During development a cloud browser trust error required a test-only request adapter using the system trust store. The shipped code uses normal HTTPS. |
+| Download fails | The first full archive passed ZIP checks despite transfer failures. The optional `preview/download.html` was tied to that specific ZIP, 37 chunks and its checksum. It retries in the open page only. Neither those chunks nor their regeneration are part of `pack.py`. Do not reuse the hard-coded values for another archive. |
 
 ## Where to resume development
 
@@ -222,5 +221,3 @@ The first z18 site is about 301 MB before Git compression. The manifest is spars
 For a standalone overlay serve the extracted XYZ ZIP at `tiles/{z}/{x}/{y}.png`, EPSG:3857 with north at row zero, 256 px and native levels 12–18. Handle omitted images as transparent. Preserve attribution. For the full viewer serve the contents of `web/` together. They are static and use relative paths. Do not expose raw caches or untrusted pickle files through the web root.
 
 See [data credits in the user guide](README.md#data-and-credits), [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/), [Leaflet licence](web/vendor/LICENSE) and [jsPDF licence](web/vendor/jspdf.LICENSE). The standard OSM background is fetched on demand. Do not bulk-download it for an offline distribution. The repository has no separate licence for its original application code at freeze. Resolve licensing before offering reuse rights to others.
-
-For a raster export regression check, set both detail sliders to z+2 at map z19. Expect a z18 image with both layers, and z19 with only OSM. At map z12 with both sliders at z−2, expect z12 with both layers. These limits apply to source zooms after adding the Leaflet grid offset.

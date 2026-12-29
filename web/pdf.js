@@ -1,14 +1,11 @@
-// Preserve the original A5 frame. Larger sheets keep the same margins.
-function pageFrame(doc) {
-  const page = doc.internal.pageSize;
-  return {
-    width: page.getWidth() - (595.28 - 7.6 * 72),
-    height: page.getHeight() - (419.53 - 4.2 * 72),
-    top: 42
-  };
-}
+// Physical page geometry in PDF points. Each image keeps its native tile density.
+const sheet = {
+  width: 7.6 * 72,
+  height: 4.2 * 72,
+  top: 42
+};
 
-function pdfFrame(sheet) {
+function pdfFrame() {
   // Crop the visible map symmetrically to the printable aspect ratio.
   // Snapshot both source levels before any asynchronous image loads.
   const viewport = map.getSize();
@@ -17,33 +14,26 @@ function pdfFrame(sheet) {
   const zoom = map.getZoom();
   const origin = map.project(map.getCenter(), zoom).subtract(size.divideBy(2));
   return {
-    sheet, zoom, size, origin, pixelsPerPoint,
+    zoom, size, origin, pixelsPerPoint,
     baseZoom: sourceZoom(osm),
     gradeZoom: sourceZoom(overlay),
     labelScale: currentLabelScale()
   };
 }
 
-function createCanvas(width, height) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Canvas unavailable");
-  return context;
-}
-
-async function drawMapImage(frame, isBase, opacity, target) {
+async function drawMapImage(frame, isBase, opacity) {
   const zoom = isBase ? frame.baseZoom : frame.gradeZoom;
   const scale = 2 ** (zoom - frame.zoom);
   const origin = frame.origin.multiplyBy(scale);
   const extent = frame.size.multiplyBy(scale);
   const size = extent.round();
-  const context = target || createCanvas(size.x, size.y);
-  context.save();
-  // Only the PDF crop may have fractional edges. Raster downloads use
-  // integer origins and 256 × 256 source tiles at exactly 1:1.
-  if (!target) context.scale(size.x / extent.x, size.y / extent.y);
+  const canvas = document.createElement("canvas");
+  canvas.width = size.x;
+  canvas.height = size.y;
+  const context = canvas.getContext("2d");
+
+  // Compensate for fractional pixels at the page edges.
+  context.scale(size.x / extent.x, size.y / extent.y);
   if (isBase) {
     context.fillStyle = "#ffffff";
     context.fillRect(0, 0, extent.x, extent.y);
@@ -74,50 +64,43 @@ async function drawMapImage(frame, isBase, opacity, target) {
     }
   }
   await Promise.all(Array.from({length: 4}, drawNext));
-  context.restore();
-  return context.canvas;
+  return canvas;
 }
 
-// Anchors are stored in z17 pixels. Test spacing in output units
-// (PDF points or native pixels) after projecting them into the frame.
-function* exportLabels(frame, units, spacing, margin, top) {
-  if (!frame.labelScale || frame.gradeZoom < 17) return;
-  const ratio = 2 ** (17 - frame.zoom);
-  const start = frame.origin.multiplyBy(ratio);
-  const first = start.divideBy(2048).floor();
-  const last = start.add(frame.size.multiplyBy(ratio)).divideBy(2048).floor();
-  const bounds = frame.size.divideBy(units);
+function addGradeLabels(doc, frame, left) {
+  const scale = frame.labelScale;
+  if (!scale || frame.gradeZoom < 17) return;
+  const fontSize = 7 * scale;
+  const height = 10 * scale;
+  const radius = 2 * scale;
   const placed = [];
+
+  // Label anchors are stored in z17 pixels, including when the map is
+  // displaying tiles at a different scale.
+  const toLabelPixels = 2 ** (17 - frame.zoom);
+  const origin = frame.origin.multiplyBy(toLabelPixels);
+  const first = origin.divideBy(2048).floor();
+  const last = origin.add(frame.size.multiplyBy(toLabelPixels)).divideBy(2048).floor();
+  doc.setFont("helvetica", "bold").setFontSize(fontSize);
   for (let column = first.x; column <= last.x; column++) {
     for (let row = first.y; row <= last.y; row++) {
       for (const [x, y, grade] of steepLabels[column + "_" + row] || []) {
-        const point = L.point(x, y).subtract(start).divideBy(ratio * units);
-        if (point.x < margin || point.x > bounds.x - margin || point.y < top || point.y >= bounds.y) continue;
-        if (placed.some(other => other.distanceTo(point) < spacing)) continue;
+        const point = L.point(x, y).subtract(origin).divideBy(toLabelPixels * frame.pixelsPerPoint);
+        if (point.x < 14 || point.x > sheet.width - 14 || point.y < 15 || point.y > sheet.height) continue;
+        if (placed.some(other => other.distanceTo(point) < 38)) continue;
         placed.push(point);
-        yield {point, label: (grade / 10).toFixed(1) + "%"};
+        const label = (grade / 10).toFixed(1) + "%";
+        const width = doc.getTextWidth(label) + 4 * scale;
+        const centre = left + point.x;
+        const bottom = sheet.top + point.y - 2 * scale;
+        doc.setFillColor("#ffffff").roundedRect(centre - width/2, bottom - height, width, height, radius, radius, "F");
+        doc.setTextColor("#36213d").text(label, centre, bottom - 3 * scale, {align: "center"});
       }
     }
   }
 }
 
-function addGradeLabels(doc, frame, left) {
-  const {sheet, labelScale: scale} = frame;
-  if (!scale) return;
-  const height = 10 * scale;
-  const radius = 2 * scale;
-  doc.setFont("helvetica", "bold").setFontSize(7 * scale);
-  for (const {point, label} of exportLabels(frame, frame.pixelsPerPoint, 38, 14, 15)) {
-    const width = doc.getTextWidth(label) + 4 * scale;
-    const centre = left + point.x;
-    const bottom = sheet.top + point.y - 2 * scale;
-    doc.setFillColor("#ffffff").roundedRect(centre - width/2, bottom - height, width, height, radius, radius, "F");
-    doc.setTextColor("#36213d").text(label, centre, bottom - 3 * scale, {align: "center"});
-  }
-}
-
 function addFurniture(doc, frame, left) {
-  const {sheet} = frame;
   const right = left + sheet.width;
   const bottom = sheet.top + sheet.height;
   doc.setTextColor("#153f38").setFont("helvetica", "bold").setFontSize(17);
@@ -150,156 +133,33 @@ function addFurniture(doc, frame, left) {
   doc.text("© OpenStreetMap contributors · openstreetmap.org/copyright   |   Derived from © Bayerische Vermessungsverwaltung · CC BY 4.0", left, bottom + 61);
 }
 
-async function exportPdf(baseAlpha, roadAlpha) {
-  const format = document.querySelector("#paper").value;
-  const doc = new window.jspdf.jsPDF({
-    orientation: "landscape", unit: "pt", format: format.toLowerCase(), compress: true
-  });
-  const sheet = pageFrame(doc);
-  const frame = pdfFrame(sheet);
-  const left = (doc.internal.pageSize.getWidth() - sheet.width) / 2;
-  for (const [isBase, alpha] of [[true, baseAlpha], [false, roadAlpha]]) {
-    if (!alpha) continue;
-    const image = await drawMapImage(frame, isBase, alpha);
-    doc.addImage(image, "PNG", left, sheet.top, sheet.width, sheet.height, undefined, "FAST");
-    image.width = image.height = 0;
-  }
-  if (roadAlpha) addGradeLabels(doc, frame, left);
-  addFurniture(doc, frame, left);
-  doc.save("Wurzburg-atlas-" + format + ".pdf");
-}
-
-function visibleOpacity(layer) {
-  return map.hasLayer(layer) ? layer.options.opacity : 0;
-}
-
-// A flat image has only one pixel grid. Fetch both layers at the finest
-// requested level available to all visible layers, without changing the map.
-function rasterFrame(baseAlpha, roadAlpha) {
-  const base = baseAlpha ? sourceZoom(osm) : 0;
-  const grades = roadAlpha ? sourceZoom(overlay) : 0;
-  // Leaflet stores its grid limit after subtracting the detail offset.
-  const {maxNativeZoom, zoomOffset} = (roadAlpha ? overlay : osm).options;
-  const ceiling = maxNativeZoom + zoomOffset;
-  const zoom = Math.min(Math.max(base, grades), ceiling);
-  const size = map.getSize().multiplyBy(2 ** (zoom - map.getZoom())).round();
-  const origin = map.project(map.getCenter(), zoom).subtract(size.divideBy(2)).round();
-  return {zoom, size, origin, baseZoom: zoom, gradeZoom: zoom, labelScale: currentLabelScale()};
-}
-
-function drawRasterLabels(context, frame, alpha) {
-  const scale = frame.labelScale;
-  if (!alpha || !scale) return;
-  const margin = 22 * scale;
-  context.save();
-  context.globalAlpha = alpha;
-  context.font = "bold " + 12 * scale + "px sans-serif";
-  context.textAlign = "center";
-  for (const {point, label} of exportLabels(frame, 1, 93, margin, 23 * scale)) {
-    context.fillStyle = "#ffffffe6";
-    context.fillRect(point.x - margin, point.y - 23 * scale, 2 * margin, 18 * scale);
-    context.fillStyle = "#281536";
-    context.fillText(label, point.x, point.y - 10 * scale);
-  }
-  context.restore();
-}
-
-// Keep the entire view unobscured. Wrap credits beneath narrow phone maps.
-function imageCredits(width, grades) {
-  const words = ["© OpenStreetMap contributors · openstreetmap.org/copyright"];
-  if (grades) words.push("Derived from © Bayerische Vermessungsverwaltung · CC BY 4.0");
-  const lines = [];
-  const pen = createCanvas(1, 1);
-  pen.font = "11px sans-serif";
-  const singleLine = words.join(" · ");
-  if (pen.measureText(singleLine).width <= width - 12) return [singleLine];
-  if (words.every(text => pen.measureText(text).width <= width - 12)) return words;
-  let line = "";
-  for (const word of words.join(" · ").split(" ")) {
-    if (line && pen.measureText(line + " " + word).width > width - 12) {
-      lines.push(line);
-      line = "";
-    }
-    line = line ? line + " " + word : word;
-  }
-  lines.push(line);
-  return lines;
-}
-
-function imagePlan(base, grades) {
-  const frame = rasterFrame(base, grades);
-  const width = frame.size.x;
-  const credits = imageCredits(width, grades);
-  const height = frame.size.y + credits.length * 15 + 6;
-  return {frame, width, height, credits};
-}
-
-async function exportImage(type, base, grades) {
-  const {frame, width, height, credits} = imagePlan(base, grades);
-  const context = createCanvas(width, height);
-  context.fillStyle = "#fff";
-  context.fillRect(0, 0, width, height);
-  context.save();
-  context.beginPath();
-  context.rect(0, 0, width, frame.size.y);
-  context.clip();
-  if (base) await drawMapImage(frame, true, base, context);
-  if (grades) await drawMapImage(frame, false, grades, context);
-  drawRasterLabels(context, frame, grades);
-  context.restore();
-  context.font = "11px sans-serif";
-  context.fillStyle = "#173c36";
-  credits.forEach((line, i) => context.fillText(line, 6, frame.size.y + 14 + i * 15, width - 12));
-
-  const mime = type === "jpg" ? "image/jpeg" : "image/png";
-  const blob = await new Promise(resolve => context.canvas.toBlob(resolve, mime, 0.96));
-  if (!blob || blob.type !== mime) throw new Error("Image encoding failed");
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = "Wurzburg-z" + frame.zoom + "." + type;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-}
-
-const exportPanel = document.querySelector("#exports");
-const progress = document.querySelector("#progress");
-const downloads = exportPanel.querySelectorAll(".row button");
-function updateDimensions() {
-  const base = visibleOpacity(osm);
-  const grades = visibleOpacity(overlay);
-  const description = document.querySelector("#dimensions");
-  if (!base && !grades) {
-    description.textContent = "Enable a layer to export.";
-    return;
-  }
-  const {frame, width, height} = imagePlan(base, grades);
-  description.textContent = "Full view · " + width + " × " + height + " px including credits. " +
-    (base && grades ? "Both layers" : "One layer") + " at native z" + frame.zoom + ".";
-}
-exportPanel.addEventListener("toggle", () => {
-  if (!downloads[0].disabled) progress.textContent = "";
-  updateDimensions();
-});
-map.on("zoomend resize", updateDimensions);
-
-async function downloadMap(type) {
-  const base = visibleOpacity(osm);
-  const grades = visibleOpacity(overlay);
-  if (!base && !grades) return showMessage("Enable a layer before exporting.");
-  downloads.forEach(button => button.disabled = true);
-  progress.textContent = "Preparing " + type.toUpperCase() + "…";
+async function exportPdf() {
+  const button = document.querySelector("#pdf");
+  const frame = pdfFrame();
+  const baseAlpha = map.hasLayer(osm) ? osm.options.opacity : 0;
+  const roadAlpha = map.hasLayer(overlay) ? overlay.options.opacity : 0;
+  if (!baseAlpha && !roadAlpha) return showMessage("Enable a layer before exporting.");
+  button.disabled = true;
+  button.textContent = "PDF…";
   try {
-    if (type === "pdf") await exportPdf(base, grades);
-    else await exportImage(type, base, grades);
-    progress.textContent = "";
-    exportPanel.hidePopover();
+    const doc = new window.jspdf.jsPDF({orientation: "landscape", unit: "pt", format: "a5", compress: true});
+    const left = (doc.internal.pageSize.getWidth() - sheet.width) / 2;
+    for (const [isBase, alpha] of [[true, baseAlpha], [false, roadAlpha]]) {
+      if (!alpha) continue;
+      const image = await drawMapImage(frame, isBase, alpha);
+      doc.addImage(image, "PNG", left, sheet.top, sheet.width, sheet.height, undefined, "FAST");
+      image.width = image.height = 0;
+    }
+    if (roadAlpha) addGradeLabels(doc, frame, left);
+    addFurniture(doc, frame, left);
+    doc.save("Wurzburg-atlas.pdf");
   } catch (error) {
     console.error(error);
-    const message = "Export failed. Check tile access or try a smaller window.";
-    progress.textContent = message;
-    if (!exportPanel.matches(":popover-open")) showMessage(message);
+    showMessage("PDF unavailable. Run python serve.py, check OSM connectivity and retry.");
   } finally {
-    downloads.forEach(button => button.disabled = false);
+    button.disabled = false;
+    button.textContent = "PDF";
   }
 }
-downloads.forEach(button => button.onclick = () => downloadMap(button.id));
+
+document.querySelector("#pdf").onclick = exportPdf;
