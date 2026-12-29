@@ -8,9 +8,11 @@ The OSM and grade controls are independent. Each selector changes the tile zoom 
 
 Each readout shows the actual source zoom. Grades cover z12–17 and OSM goes up to z19. All five offsets stay selectable. Your selection stays fixed when zooming. Only the tile source is limited, so the chosen offset takes full effect again as soon as the tiles are available.
 
-**Labels** controls automatic steep-grade percentages on the map, browser printout and PDF. Choose normal (z), small (z+1) or tiny (z+2) for 12, 10 or 8 screen pixels and 7, 6 or 5 PDF points. Tap-to-inspect remains available with Labels off.
+**Labels** controls automatic steep-grade percentages on the map, browser printout and PDF. At z, z+1 and z+2 the entire badge is respectively 100%, 50% and 25% of its original width and height. Browser text scales from 12 to 6 to 3 pixels. PDF text scales from 7 to 3.5 to 1.75 points. The two smaller settings can be hard to read on paper. Turning labels off leaves tap-to-inspect available.
 
-**PDF** exports a centred A5 landscape sheet at the selected OSM/grade resolution. Choose 300/150 dpi or 600/300 dpi and print at actual size. The grade source is the current map zoom plus one, capped at z17. OSM is one level above the grade source. Automatic labels appear on z17 grade tiles. At a given map zoom, 600/300 covers twice the width and height of 300/150. The PDF uses layer visibility and opacity independently of the screen detail offsets. **Print** uses the normal browser print dialog and screen detail settings.
+**PDF** exports the largest centred crop of the visible map that fits the A5 landscape map frame. Both layers use their actual tile zooms, visibility and opacity. Their effective print resolution follows from the native tile pixels covering this area and the 7.6 by 4.2 inch frame. Changing the layer offsets changes detail while keeping the same geographic area. Changing the browser dimensions or map zoom can change the area. Percentage labels appear with grade tiles at z17. **Print** opens the normal browser print dialog.
+
+The example uses a 1140 × 630 pixel crop at map zoom 17, OSM z+1, grades z and labels z. Printed at actual size, that gives 300 dpi for OSM and 150 dpi for grades.
 
 ## Open the map
 

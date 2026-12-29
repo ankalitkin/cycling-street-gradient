@@ -98,7 +98,12 @@ footer { flex-wrap: wrap; gap: 8px 20px; }
   #legend { min-width: 100%; }
   .leaflet-tile { visibility: visible; }
 }
-.steep-label {
+.steep-label { pointer-events: none; }
+.grade-badge {
+  display: block;
+  width: 44px;
+  height: 18px;
+  transform-origin: top left;
   pointer-events: none;
   color: #281536;
   font: bold 12px/1.35 system-ui, sans-serif;
@@ -110,14 +115,7 @@ footer { flex-wrap: wrap; gap: 8px 20px; }
 }
 
 .label-settings {
-  grid-template-columns: 78px 1fr auto 87px;
+  grid-template-columns: 78px 1fr;
   font-size: 13px;
 }
 .label-settings select { min-width: 0; font-size: 13px; }
-.label-settings label[for] { font-size: 12px; }
-.steep-label.small { font-size: 10px; }
-.steep-label.tiny { font-size: 8px; border-bottom-width: 1px; }
-@media screen and (max-width: 410px) {
-  .label-settings { grid-template-columns: 76px 1fr auto 77px; gap: 5px; }
-  .label-settings select { font-size: 12px; padding-inline: 1px; }
-}

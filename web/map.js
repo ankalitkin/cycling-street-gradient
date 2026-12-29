@@ -233,16 +233,10 @@ const labels = L.layerGroup().addTo(map);
 const labelToggle = document.querySelector("#show-labels");
 const labelSize = document.querySelector("#label-size");
 
-// Scale the badge and its text together. Screen sizes use CSS pixels,
-// while the PDF font uses points and remains sharp at any print density.
-const labelStyles = [
-  { name: "normal", width: 44, height: 18, pdfPoints: 7 },
-  { name: "small", width: 37, height: 15, pdfPoints: 6 },
-  { name: "tiny", width: 30, height: 12, pdfPoints: 5 }
-];
-
-function currentLabelStyle() {
-  return labelToggle.checked ? labelStyles[labelSize.value] : null;
+// Each additional level halves both dimensions, including the border.
+// Scale a child element so Leaflet can still position the marker itself.
+function currentLabelScale() {
+  return labelToggle.checked ? 2 ** -Number(labelSize.value) : 0;
 }
 
 labelToggle.onchange = showSteepLabels;
@@ -250,8 +244,10 @@ labelSize.onchange = showSteepLabels;
 
 function showSteepLabels() {
   labels.clearLayers();
-  const style = currentLabelStyle();
-  if (!style || sourceZoom(overlay) < 17 || !map.hasLayer(overlay) || !overlay.options.opacity) return;
+  const scale = currentLabelScale();
+  const width = 44 * scale;
+  const height = 18 * scale;
+  if (!scale || sourceZoom(overlay) < 17 || !map.hasLayer(overlay) || !overlay.options.opacity) return;
 
   const bounds = map.getBounds();
   const viewport = map.getSize();
@@ -265,15 +261,19 @@ function showSteepLabels() {
         const point = map.unproject([east, south], 17);
         if (!bounds.contains(point)) continue;
         const pixel = map.latLngToContainerPoint(point);
-        const margin = style.width / 2 + 2;
-        if (pixel.x < margin || pixel.x > viewport.x - margin || pixel.y < style.height + 6) continue;
+        const margin = width / 2 + 2;
+        if (pixel.x < margin || pixel.x > viewport.x - margin || pixel.y < height + 5 * scale + 1) continue;
         if (placed.some(other => other.distanceTo(pixel) < 93)) continue;
         placed.push(pixel);
+        const badge = document.createElement("span");
+        badge.className = "grade-badge";
+        badge.style.transform = "scale(" + scale + ")";
+        badge.textContent = (grade / 10).toFixed(1) + "%";
         const icon = L.divIcon({
-          className: "steep-label " + style.name,
-          html: (grade / 10).toFixed(1) + "%",
-          iconSize: [style.width, style.height],
-          iconAnchor: [style.width / 2, style.height + 5]
+          className: "steep-label",
+          html: badge,
+          iconSize: [width, height],
+          iconAnchor: [width / 2, height + 5 * scale]
         });
         L.marker(point, { icon, opacity: overlay.options.opacity, interactive: false, keyboard: false }).addTo(labels);
       }

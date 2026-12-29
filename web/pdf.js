@@ -1,5 +1,4 @@
-// Fixed physical dimensions keep raster density independent of the screen,
-// browser zoom and printer settings. All measurements here are in PDF points.
+// Physical page geometry in PDF points. Each image keeps its native tile density.
 const sheet = {
   width: 7.6 * 72,
   height: 4.2 * 72,
@@ -7,29 +6,37 @@ const sheet = {
 };
 
 function pdfFrame() {
-  // At z16 and above use the most detailed available grade tiles. Keeping
-  // both layers native gives the background exactly twice the resolution.
-  const zoom = Math.min(17, map.getZoom() + 1);
-  const gradeDpi = Number(document.querySelector("#pdf-dpi").value);
-  const size = L.point(sheet.width, sheet.height).multiplyBy(gradeDpi / 72).round();
-  const centre = map.project(map.getCenter(), zoom);
-  const origin = centre.subtract(size.divideBy(2)).round();
-  return { zoom, size, origin, gradeDpi, labelStyle: currentLabelStyle() };
+  // Crop the visible map symmetrically to the printable aspect ratio.
+  // Snapshot both source levels before any asynchronous image loads.
+  const viewport = map.getSize();
+  const pixelsPerPoint = Math.min(viewport.x / sheet.width, viewport.y / sheet.height);
+  const size = L.point(sheet.width, sheet.height).multiplyBy(pixelsPerPoint);
+  const zoom = map.getZoom();
+  const origin = map.project(map.getCenter(), zoom).subtract(size.divideBy(2));
+  return {
+    zoom, size, origin, pixelsPerPoint,
+    baseZoom: sourceZoom(osm),
+    gradeZoom: sourceZoom(overlay),
+    labelScale: currentLabelScale()
+  };
 }
 
 async function drawMapImage(frame, isBase, opacity) {
-  const scale = isBase ? 2 : 1;
-  const zoom = frame.zoom + Math.log2(scale);
+  const zoom = isBase ? frame.baseZoom : frame.gradeZoom;
+  const scale = 2 ** (zoom - frame.zoom);
   const origin = frame.origin.multiplyBy(scale);
-  const size = frame.size.multiplyBy(scale);
+  const extent = frame.size.multiplyBy(scale);
+  const size = extent.round();
   const canvas = document.createElement("canvas");
   canvas.width = size.x;
   canvas.height = size.y;
   const context = canvas.getContext("2d");
 
+  // Compensate for fractional pixels at the page edges.
+  context.scale(size.x / extent.x, size.y / extent.y);
   if (isBase) {
     context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, size.x, size.y);
+    context.fillRect(0, 0, extent.x, extent.y);
     context.filter = "saturate(43%) brightness(103%)";
   }
   context.globalAlpha = opacity;
@@ -37,8 +44,8 @@ async function drawMapImage(frame, isBase, opacity) {
   // Only request tiles intersecting this single print area. A missing
   // overlay square is intentional when the coverage manifest omits it.
   const queue = [];
-  for (let x = Math.floor(origin.x / 256); x * 256 < origin.x + size.x; x++) {
-    for (let y = Math.floor(origin.y / 256); y * 256 < origin.y + size.y; y++) {
+  for (let x = Math.floor(origin.x / 256); x * 256 < origin.x + extent.x; x++) {
+    for (let y = Math.floor(origin.y / 256); y * 256 < origin.y + extent.y; y++) {
       if (!isBase && !tileRows[zoom + "/" + x]?.includes(y)) continue;
       const pattern = isBase ? osmURL : "tiles/{z}/{x}/{y}.png";
       const url = L.Util.template(pattern, {z: zoom, x, y});
@@ -61,26 +68,33 @@ async function drawMapImage(frame, isBase, opacity) {
 }
 
 function addGradeLabels(doc, frame, left) {
-  if (!frame.labelStyle || frame.zoom !== 17) return;
-  const fontSize = frame.labelStyle.pdfPoints;
-  const height = fontSize + 3;
+  const scale = frame.labelScale;
+  if (!scale || frame.gradeZoom !== 17) return;
+  const fontSize = 7 * scale;
+  const height = 10 * scale;
+  const radius = 2 * scale;
   const placed = [];
-  const first = frame.origin.divideBy(2048).floor();
-  const last = frame.origin.add(frame.size).divideBy(2048).floor();
+
+  // Label anchors are stored in z17 pixels, including when the map is
+  // displaying tiles at a different scale.
+  const toLabelPixels = 2 ** (17 - frame.zoom);
+  const origin = frame.origin.multiplyBy(toLabelPixels);
+  const first = origin.divideBy(2048).floor();
+  const last = origin.add(frame.size.multiplyBy(toLabelPixels)).divideBy(2048).floor();
   doc.setFont("helvetica", "bold").setFontSize(fontSize);
   for (let column = first.x; column <= last.x; column++) {
     for (let row = first.y; row <= last.y; row++) {
       for (const [x, y, grade] of steepLabels[column + "_" + row] || []) {
-        const point = L.point(x, y).subtract(frame.origin).multiplyBy(72 / frame.gradeDpi);
+        const point = L.point(x, y).subtract(origin).divideBy(toLabelPixels * frame.pixelsPerPoint);
         if (point.x < 14 || point.x > sheet.width - 14 || point.y < 15 || point.y > sheet.height) continue;
         if (placed.some(other => other.distanceTo(point) < 38)) continue;
         placed.push(point);
         const label = (grade / 10).toFixed(1) + "%";
-        const width = doc.getTextWidth(label) + 4;
+        const width = doc.getTextWidth(label) + 4 * scale;
         const centre = left + point.x;
-        const bottom = sheet.top + point.y - 2;
-        doc.setFillColor("#ffffff").roundedRect(centre - width/2, bottom - height, width, height, 2, 2, "F");
-        doc.setTextColor("#36213d").text(label, centre, bottom - 3, {align: "center"});
+        const bottom = sheet.top + point.y - 2 * scale;
+        doc.setFillColor("#ffffff").roundedRect(centre - width/2, bottom - height, width, height, radius, radius, "F");
+        doc.setTextColor("#36213d").text(label, centre, bottom - 3 * scale, {align: "center"});
       }
     }
   }
@@ -96,7 +110,7 @@ function addFurniture(doc, frame, left) {
   const west = map.unproject(frame.origin.add([0, frame.size.y/2]), frame.zoom);
   const east = map.unproject(frame.origin.add([frame.size.x, frame.size.y/2]), frame.zoom);
   const metres = west.distanceTo(east);
-  const barMetres = [50, 100, 200, 500, 1000, 2000, 5000].filter(value => value < metres / 6).pop();
+  const barMetres = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].filter(value => value < metres / 6).pop() || 1;
   const barStart = right - barMetres / metres * sheet.width;
   doc.setDrawColor("#153f38").setLineWidth(0.9);
   doc.line(barStart, 25, right, 25);
