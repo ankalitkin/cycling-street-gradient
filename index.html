@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Würzburg · Gradient atlas</title>
+  <link rel="stylesheet" href="vendor/leaflet.css">
+  <link rel="stylesheet" href="style.css?v=z18">
+  <script defer src="vendor/leaflet.js"></script>
+  <script defer src="coverage.js?v=z18"></script>
+  <script defer src="palette.js"></script>
+  <script defer src="labels.js"></script>
+  <script defer src="search.js"></script>
+  <script defer src="inspect.js"></script>
+  <script defer src="map.js?v=z18"></script>
+  <script defer src="vendor/jspdf.umd.min.js"></script>
+  <script defer src="pdf.js?v=z18"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true">
+        <rect width="42" height="42" rx="11" fill="#133f36"/>
+        <path d="M7 32L17 17 22 23 32 10M23 10H32V19" fill="none" stroke="#dcf57c" stroke-width="3"/>
+      </svg>
+      <div><h1>Würzburg</h1><small>Gradient atlas</small></div>
+    </div>
+    <form role="search">
+      <input id="query" type="search" aria-label="Find a street or district" placeholder="Street or district" autocomplete="off">
+      <div id="results"></div>
+    </form>
+    <div class="layers" aria-label="Tile detail relative to map zoom">
+      <div class="layer">
+        <label><input id="base" type="checkbox" checked> OSM</label>
+        <input id="base-opacity" aria-label="OSM opacity" type="range" min="0" max="100" value="85">
+        <select id="base-detail" aria-label="OSM detail">
+          <option value="-2">z−2</option>
+          <option value="-1">z−1</option>
+          <option value="0" selected>z</option>
+          <option value="1">z+1</option>
+          <option value="2">z+2</option>
+        </select>
+        <output id="base-source" aria-label="OSM source zoom"></output>
+      </div>
+      <div class="layer">
+        <label><input id="roads" type="checkbox" checked> Grades</label>
+        <input id="opacity" aria-label="Grade layer opacity" type="range" min="0" max="100" value="90">
+        <select id="roads-detail" aria-label="Grade layer detail">
+          <option value="-2">z−2</option>
+          <option value="-1">z−1</option>
+          <option value="0" selected>z</option>
+          <option value="1">z+1</option>
+          <option value="2">z+2</option>
+        </select>
+        <output id="roads-source" aria-label="Grade source zoom"></output>
+      </div>
+      <div class="layer label-settings">
+        <label title="Automatic steep-grade percentages on the map and in PDFs">
+          <input id="show-labels" type="checkbox" checked> Labels
+        </label>
+        <select id="label-size" aria-label="Percentage label size on map and PDF">
+          <option value="0">z · 100%</option>
+          <option value="1">z+1 · 50%</option>
+          <option value="2">z+2 · 25%</option>
+        </select>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="print">Print</button>
+      <button id="pdf" title="Export the centre of the map at the selected tile zooms (A5 landscape)">PDF</button>
+    </div>
+  </header>
+  <main>
+    <div id="map" aria-label="Street and walking path gradients"></div>
+    <div role="status" id="status" hidden></div>
+  </main>
+  <footer>
+    <div class="key"><strong>Grade %</strong><span>❯ Uphill ≥2%</span><span>┄┄ Paths & steps</span></div>
+    <div id="legend"></div>
+    <div class="notes">
+      <span id="hint">Tap a road for its local grade.</span>
+      Terrain estimate · 1 m DGM1 · 15-reading median · Grey = no data · Check cycling access.
+      <span>Derived from © Bayerische Vermessungsverwaltung <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
+    </div>
+  </footer>
+</body>
+</html>
