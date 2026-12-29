@@ -24,9 +24,10 @@ mapContainer.addEventListener("wheel", event => {
   }, 65);
 }, {passive: false});
 
+const osmMaxZoom = 18;
 const osmURL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const osm = L.tileLayer(osmURL, {
-  maxNativeZoom: 19,
+  maxNativeZoom: osmMaxZoom,
   opacity: 0.85,
   crossOrigin: "anonymous",
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
@@ -104,9 +105,10 @@ function zoomName(value) {
   return absoluteZoom.checked ? "z" + value : offsetName(value);
 }
 
-// A fixed z19 at city scale could request hundreds of thousands of tiles.
+// A fixed z18 at city scale could request hundreds of thousands of tiles.
 // Pause only the oversized grid, keeping its chosen level for zooming back in.
 function minimumViewZoom(level) {
+  if (level <= 16) return map.getMinZoom();
   const size = map.getSize();
   for (let zoom = map.getMinZoom(); zoom < level; zoom++) {
     const pixels = size.multiplyBy(2 ** (level - zoom));
@@ -360,13 +362,13 @@ map.on("moveend", showSteepLabels);
 overlay.on("add remove", showSteepLabels);
 
 // Initialise after the label group and controls exist.
-const applyBase = bindLayerControls(osm, "base", "base-opacity", 0, 19);
+const applyBase = bindLayerControls(osm, "base", "base-opacity", 0, osmMaxZoom);
 const applyGrades = bindLayerControls(overlay, "roads", "opacity", 12, 18);
 
 // Remember both sets independently. Seed fixed levels from the current view
 // on the first switch, including the two virtual label levels above map z19.
 const zoomControls = [
-  {input: document.querySelector("#base-detail"), max: 19, initial: () => sourceZoom(osm)},
+  {input: document.querySelector("#base-detail"), max: osmMaxZoom, initial: () => sourceZoom(osm)},
   {input: document.querySelector("#roads-detail"), max: 18, initial: () => sourceZoom(overlay)},
   {input: labelSize, max: 21, initial: () => map.getZoom() + labelSize.valueAsNumber}
 ];

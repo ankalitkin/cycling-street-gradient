@@ -70,11 +70,11 @@ Leave **Absolute zoom** unchecked to use relative offsets (the default).
 | z | Native detail for the map zoom where available |
 | z+1 / z+2 | Higher-detail tiles at half / quarter width. More features can fit, with finer lines and smaller lettering. |
 
-**Your selection stays put as you zoom.** The number beside it reports the actual tile level. Grades cover z12–18 and OSM goes up to z19. At map z17, Grades z+1 and z+2 both show z18. OSM z+2 still reaches z19. At map z16 you can compare all five offsets on both layers.
+**Your selection stays put as you zoom.** The number beside it reports the actual tile level. Both tile sources stop at z18. At map z17, z+1 and z+2 both show z18. At map z19 the default setting magnifies z18 tiles. At map z16 you can compare all five offsets on both layers.
 
-Check **Absolute zoom** to fix all three levels. OSM offers z12–19, Grades z12–18 and Labels z12–21. The first switch uses the current source levels within these ranges. Each mode remembers its settings until you reload the page. These settings apply to the map, PNG, JPG and PDF.
+Check **Absolute zoom** to fix all three levels. OSM and Grades offer z12–18 and Labels z12–21. The first switch uses the current source levels within these ranges. Each mode remembers its settings until you reload the page. These settings apply to the map, PNG, JPG and PDF.
 
-For example, set OSM to z16, Grades to z17 and Labels to z17. At map z16 the percentage badges are half size. Zoom in to z17 and they become full size, while both tile sources stay fixed. Label levels z20 and z21 are size settings that allow smaller badges at map z19. When the selected level would require too many tiles, the map pauses that layer and shows how far to zoom in to resume viewing and exporting.
+For example, set OSM to z16, Grades to z17 and Labels to z17. At map z16 the percentage badges are half size. Zoom in to z17 and they become full size, while both tile sources stay fixed. Label levels z20 and z21 are size settings that allow smaller badges at map z19. Only fixed z17 and z18 have a tile budget. At those levels, when the view would require too many tiles, the map pauses that layer and shows how far to zoom in to resume viewing and exporting.
 
 Use the actual **Grades** readout to know what is visible.
 
@@ -97,7 +97,7 @@ Wait for the map to load before saving. Use a recent browser with OffscreenCanva
 
 Choose **A5** (default) through **A0** beside **Save PDF**. This downloads one landscape sheet, cropping the visible map symmetrically around its centre to fit the frame. Position the important streets near the centre, wait for the images to load and check the saved sheet before printing.
 
-PDF embeds each visible layer separately at its own native pixel resolution. It uses the current opacity and label settings. The print resolution follows from the visible area and the source zooms. There is no DPI control. For the A5 example sheet we used map z17, OSM z+1, Grades z and full-size labels. A 1140 × 630 pixel crop gives 300 dpi for OSM and 150 dpi for grades at actual size. A different window size can change the crop and resolution. Use colour and print at actual size to reproduce the example.
+PDF reuses the loaded map tiles and embeds each visible layer separately at its own native pixel resolution. It uses the current opacity and label settings. The print resolution follows from the visible area and the source zooms. There is no DPI control. For the A5 example sheet we used map z17, OSM z+1, Grades z and full-size labels. A 1140 × 630 pixel crop gives 300 dpi for OSM and 150 dpi for grades at actual size. A different window size can change the crop and resolution. Use colour and print at actual size to reproduce the example.
 
 ## Where errors can appear
 
