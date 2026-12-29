@@ -178,7 +178,9 @@ function visibleOpacity(layer) {
 function rasterFrame(baseAlpha, roadAlpha) {
   const base = baseAlpha ? sourceZoom(osm) : 0;
   const grades = roadAlpha ? sourceZoom(overlay) : 0;
-  const ceiling = roadAlpha ? overlay.options.maxNativeZoom : osm.options.maxNativeZoom;
+  // Leaflet stores its grid limit after subtracting the detail offset.
+  const {maxNativeZoom, zoomOffset} = (roadAlpha ? overlay : osm).options;
+  const ceiling = maxNativeZoom + zoomOffset;
   const zoom = Math.min(Math.max(base, grades), ceiling);
   const size = map.getSize().multiplyBy(2 ** (zoom - map.getZoom())).round();
   const origin = map.project(map.getCenter(), zoom).subtract(size.divideBy(2)).round();
