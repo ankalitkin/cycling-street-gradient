@@ -1,30 +1,65 @@
-# Würzburg gradient atlas
+# Würzburg gradient atlas · Leaflet edition
 
-Download Wurzburg.html and open it in a current desktop or mobile browser. Search for a street or district, pan, use the wheel or pinch, and tap any line to inspect its local grade. Zoom in for individual cells. A chevron points up the local slope at its tip (grades from 2%). At city scale the map hides minor roads and labels to reduce clutter. Print in colour, preferably landscape.
+## Open the map
 
-Includes streets, tracks, cycleways, footways, paths and steps, including some private or restricted ways. It does not check riding permissions. River centre lines have illustrative width. The coverage is the Lower Franconia extract within a rectangle in ETRS89 / UTM 32N from 549000 to 586000 E and 5496000 to 5534000 N. It stops at the regional boundary. Nine ways have some unavailable terrain cells in the southwest.
+Extract the entire Wurzburg-Leaflet.zip. Open index.html with a recent browser. The colour overlay, labels, search and inspection work locally. The standard OpenStreetMap background needs internet access. If the browser restricts local files, run `python serve.py` from the extracted folder. This uses only the Python standard library, serves the map on loopback and opens a browser tab. On a static web host, publish the contents of web/ together.
 
-## Calculation
+Search for a street or district. Zoom 12 shows main roads, 13 adds local streets and 14 adds paths and steps as dashed lines. From zoom 16, chevrons point uphill at local grades of at least 2%. At zoom 17, selected steep stretches get a percentage label. Levels 18 and 19 enlarge the z17 tiles. Tap a line at zoom 14 or closer for the signed direction and grade. Use the slider to reveal base-map labels. Switch OSM off to see just the grades. For a printout, wait for the background to load, choose Print and select colour and landscape.
 
-Each OSM line, projected to centimetre precision, is split at the original 1 m raster cell boundaries. At each crossed cell, take the difference to the neighbour east and the difference to the neighbour north. Project this pair onto the unit vector along the line and multiply by 100. Store signed grades to 0.1 percentage point for display. No elevation resampling, smoothing, median filter or structure correction. The result estimates terrain grade along the mapped direction. Local cross slopes, walls, curbs, bridges and map offsets can produce misleading spikes. Display precision does not imply survey accuracy.
+## Use the transparent tiles separately
 
-## Rebuild with Python 3.12
+Wurzburg-XYZ.zip contains only the overlay and this readme. Each 256 × 256 indexed PNG has an alpha channel. Coordinates use standard XYZ (north at y = 0), Web Mercator EPSG:3857, zooms 12 through 17. Empty tiles are omitted. After extracting into a tiles directory, a Leaflet layer can use:
 
-Run in this directory. The terrain download uses several GB and the build needs roughly 8 GB of available RAM. Use trusted local pickle files only.
+```js
+L.tileLayer("tiles/{z}/{x}/{y}.png", {
+  minZoom: 12,
+  maxNativeZoom: 17,
+  maxZoom: 19,
+  errorTileUrl: L.Util.emptyImageUrl,
+  attribution: "© OpenStreetMap contributors (ODbL) · DGM1 © Bayerische Vermessungsverwaltung (CC BY 4.0)"
+}).addTo(map);
+```
+
+The packaged viewer checks a tile manifest first. Percentage labels and tap details are separate from the PNGs. The colour boundaries in percent are 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20 and 25. Each boundary starts a new band. Darkest is 25% or more. Grey indicates unavailable terrain.
+
+## What the numbers mean
+
+The network covers the Lower Franconia extract within ETRS89 / UTM 32N coordinates 549000–586000 E and 5496000–5534000 N. The regional border cuts off coverage in the southwest. The data includes private and restricted ways and stairs. Verify access before riding.
+
+For each crossed 1 m terrain cell, calculate the rise to the east and north neighbours. Project those two slopes onto the road direction and store the result in tenths of a percentage point. Keep the original grid. Very short grid crossings count as individual observations. A centred median of 15 signed readings removes isolated spikes. It resets at missing data and OSM way boundaries. Near endpoints, reflect the samples. For shorter runs, use the largest available odd window. This has a variable physical reach and can suppress short ramps.
+
+The values describe terrain along a mapped centreline. Bridges, tunnels, kerbs, walls and position errors can cause large discrepancies with the riding surface. Arrows indicate the local ascent direction, not a legal direction of travel. At lower zoom levels several different slopes can occupy the same pixel.
+
+## Read and rebuild the source
+
+Use the source ZIP and the separate map.bin input. Generated data, Leaflet's distribution and application logic are kept separate. Start with web/map.js for Leaflet controls, web/inspect.js for point lookup and pipeline/render.py for tile styling. The raw database is gzip-compressed JSON metadata on one line followed by signed little-endian 16-bit grades. Missing values use −32768.
+
+Use Python 3.12 from the source directory. Use an empty cache/ and fresh web/tiles and web/details directories for a new area to avoid stale tiles.
 
 ```sh
-python -m pip install numpy osmium rasterio pyproj shapely
-mkdir -p terrain
-(cd terrain && python ../fetch.py)
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python pipeline/prepare.py
+python pipeline/render.py
+python pipeline/details.py
+python pipeline/labels.py
+python pipeline/manifest.py
+python pack.py
+python serve.py
+```
+
+To refresh map.bin from upstream, run the following before prepare.py. This downloads several GB, requires curl, and needs roughly 8 GB of available memory. Check terrain/missing.txt. Tiles outside Bavaria are expected to be unavailable. Only load network.pkl created locally by extract.py.
+
+```sh
+python fetch.py
 curl -fL https://download.geofabrik.de/europe/germany/bayern/unterfranken/unterfranken-latest.osm.pbf -o region.osm.pbf
 python extract.py region.osm.pbf
 python build.py terrain
-python pack.py
 ```
 
-The compressed derived database is map.bin, also embedded in the HTML. Gzip decompression yields one JSON line containing ways, places and rivers, followed by little-endian signed 16-bit grades (−32768 denotes missing data). Each way holds name, highway type, grade offset, and alternating centimetre coordinates relative to the southwest corner. Simultaneous corner crossings include a zero-length interval. See index.html for decoding.
+## Credits
 
-## Sources and licences
-
-- Road geometry, labels and river lines © OpenStreetMap contributors via Geofabrik. Derived database under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). [OpenStreetMap copyright](https://www.openstreetmap.org/copyright).
-- Terrain grades calculated from [DGM1](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1) © Bayerische Vermessungsverwaltung, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Geometry and place names © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), obtained via Geofabrik. Derived database under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+- Modified elevation data from [DGM1](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1) © Bayerische Vermessungsverwaltung, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Leaflet 1.9.4 is bundled under its BSD licence in web/vendor/LICENSE. The viewer fetches standard OSM background tiles on demand. See the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/).

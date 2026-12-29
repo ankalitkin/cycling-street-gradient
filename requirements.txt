@@ -1,0 +1,9 @@
+numpy>=2.0,<3
+scipy>=1.14
+pyproj>=3.7
+opencv-python-headless>=4.10
+Pillow>=11
+# Only needed to refresh map.bin from upstream:
+rasterio>=1.4
+osmium>=4.0
+shapely>=2.0

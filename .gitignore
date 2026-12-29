@@ -5,3 +5,12 @@
 *.zip
 terrain/
 Wurzburg.html
+cache/
+__pycache__/
+web/tiles/
+web/details/
+web/coverage.js
+web/search.js
+web/palette.js
+web/labels.js
+Wurzburg-preview.png
