@@ -1,0 +1,179 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Würzburg · Gradient atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100dvh;color:#163632;background:#fffef9;font:14px Arial,sans-serif;display:flex;flex-direction:column}header,footer,.row{display:flex;align-items:center;gap:14px}header{padding:13px 20px;box-shadow:0 1px 5px #1232;z-index:2}strong{font-size:21px;letter-spacing:-.7px}small{display:block;font-size:10px;font-weight:bold;text-transform:uppercase;letter-spacing:1.6px}button,input{font:inherit;color:inherit;border:1px solid #c8d3cd;background:white;border-radius:9px;padding:11px;cursor:pointer}button:hover{background:#e8f3ed}#print{background:#143f36;color:white;padding-inline:20px}form{position:relative;flex:1;max-width:460px;margin:auto}input{width:100%;background:#f4f6f2;cursor:text}#results{position:absolute;top:104%;width:100%}#results button{width:100%;text-align:left}main{position:relative;flex:1;min-height:0;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}aside,article,#scale{position:absolute;box-shadow:0 2px 12px #16363220;border-radius:10px;background:#fffef9}aside{right:14px;top:14px;display:grid}aside button{font-size:21px;width:44px}article{left:12px;top:12px;max-width:calc(100% - 85px);padding:14px;line-height:1.55}article button{float:right;padding:2px 7px;margin-left:12px}#scale{bottom:10px;left:12px;text-align:center;padding:6px 10px;font-size:11px}#bar{border:2px solid;border-top:none;height:6px;margin:2px auto}footer{padding:12px 20px;flex-wrap:wrap;gap:9px 22px;border-top:1px solid #ddd}#legend{display:flex;flex:1;min-width:300px}#legend span{flex:1;font-size:12px;font-weight:bold;border-top:11px solid;padding-top:4px}#note{width:100%;font-size:11px;color:#51645e}a{color:inherit}.key{font-size:12px;white-space:nowrap}b{font-size:16px}#logo{width:44px}#loading{position:absolute;top:45%;width:100%;text-align:center}
+@media screen and (max-width:740px){header,footer{padding:9px;gap:8px}#logo,.extra{display:none}strong{font-size:18px}small{font-size:8px}#print{padding:10px}#legend{order:-1;min-width:100%}#legend span{font-size:10px}#note{font-size:10px}.key{font-size:11px}input{font-size:16px}}
+@page{margin:8mm} @media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}form,button,aside,article{display:none}body{height:97vh}header,footer{padding:6px;box-shadow:none}#legend{min-width:100%}#scale{box-shadow:none}header:after{content:"Road & footpath gradients · 1 m terrain grid";margin-left:auto}}
+</style>
+<header><svg id="logo" viewBox="0 0 44 44"><rect width="44" height="44" rx="12" fill="#143f36"/><path d="M7 32L18 17 23 23 32 10M24 10H33V19" fill="none" stroke="#dcf57c" stroke-width="3"/></svg><div><strong>Würzburg</strong><small>Gradient atlas</small></div>
+<form><input id="query" placeholder="Find a street or district" autocomplete="off" aria-label="Search streets and places"><div id="results"></div></form><button id="print">Print<span class="extra"> map</span></button></header>
+<main><canvas></canvas><div id="loading">Opening offline atlas…</div><aside><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="home" title="Return to Würzburg" aria-label="Return to Würzburg">⌂</button></aside>
+<div id="scale">N ↑　<span id="meters"></span><div id="bar"></div></div><article hidden><button aria-label="Close">×</button><small id="kind"></small><b id="street"></b><div id="readout"></div></article></main>
+<footer><div class="key"><b>Grade %</b>　❯ Uphill ≥2%</div><div id="legend"></div><div class="key">━━ Street　┄┄ Footway / path / steps</div>
+<div id="note">Tap a line for its local grade. Raw terrain estimates can spike or differ from pavement. Grey = unavailable. Paths may restrict cycling. <span class="extra">Zoom in for individual cells. </span>© <a href="https://osm.org/copyright">OpenStreetMap contributors · ODbL</a> · Derived from DGM1 © Bayerische Vermessungsverwaltung · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div></footer>
+<script>
+const $=s=>document.querySelector(s),cv=$('canvas'),c=cv.getContext('2d'),card=$('article'),q=$('input')
+const colors=['#91aca4','#21966b','#81b72c','#e4c522','#ff9e1a','#fb631a','#e82b2c','#b91258','#b32db2','#6631bf','#30185d','#191227'],cuts=[0,2,4,6,8,10,12,14,16,18,20,25]
+$('#legend').innerHTML=colors.map((v,i)=>'<span style="border-color:'+v+'">'+cuts[i]+(i==11?'+':'–'+cuts[i+1])+'</span>').join('')
+let lines,places,water,grades,W,H,X=566430,Y=5516000,S=0.85,selected,visible=[],raf
+const px=x=>(x-X)*S+W/2,py=y=>(Y-y)*S+H/2,clamp=(v,l,h)=>Math.max(l,Math.min(v,h))
+const color=g=>g===-32768?'#727272':colors[Math.abs(g)>=250?11:Math.floor(Math.abs(g)/20)]
+async function openMap(){
+ const encoded='%%DATA%%',str=atob(encoded),buf=new Uint8Array(str.length)
+ for(let i=0;i<str.length;i++)buf[i]=str.charCodeAt(i)
+ const raw=new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+ const n=raw.indexOf(10)
+ ;[lines,places,water]=JSON.parse(new TextDecoder().decode(raw.subarray(0,n)))
+ grades=new Int16Array(raw.slice(n+1).buffer)
+ for(let r of lines){
+ let p=r[3],a=Infinity,b=a,d=-a,e=d
+ for(let j=0;j<p.length;j+=2){let x=p[j]/100+549000,y=p[j+1]/100+5496000;a=Math.min(a,x);b=Math.min(b,y);d=Math.max(d,x);e=Math.max(e,y)}
+ r.push(a,b,d,e,/^(footway|path|steps|pedestrian|corridor|bridleway)$/.test(r[1]),/^(primary|secondary|tertiary|trunk)/.test(r[1]))
+ }
+ lines.sort((a,b)=>a[9]-b[9]||b[8]-a[8])
+ $('#loading').hidden=true;draw()
+}
+function schedule(){if(!raf)raf=requestAnimationFrame(()=>{raf=null;draw()})}
+function paint(x,y,u,v,col,width){c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=col;c.lineWidth=width;c.stroke()}
+function label(txt,x,y,size,angle=0,col='#203834'){
+ c.save();c.translate(x,y);c.rotate(angle);c.font='bold '+size+'px Arial';c.textAlign='center';c.textBaseline='middle';c.strokeStyle='#fffef9';c.lineWidth=3.5;c.strokeText(txt,0,0);c.fillStyle=col;c.fillText(txt,0,0);c.restore()
+}
+function draw(printing=false){
+ if(!grades)return
+ W=cv.clientWidth;H=cv.clientHeight
+ let ratio=printing?4:Math.min(devicePixelRatio,2)
+ cv.width=W*ratio;cv.height=H*ratio;c.scale(ratio,ratio)
+ c.fillStyle='#f6f5ee';c.fillRect(0,0,W,H)
+ c.lineJoin=c.lineCap='round'
+ let m=[1,2,5,10,20,50,100,200,500,1000,2000].filter(x=>x*S<120).pop()||1
+ $('#meters').textContent=m+' m';$('#bar').style.width=m*S+'px'
+ for(let r of water){c.beginPath();for(let [x,y] of r)c.lineTo(px(x),py(y));c.strokeStyle='#b9dfec';c.lineWidth=Math.max(2,85*S);c.stroke()}
+ visible=lines.filter(r=>px(r[4])<W+10&&px(r[6])>-10&&py(r[5])>-10&&py(r[7])<H+10&&(S>.18||r[9]||r[1]=='residential'||r[8]&&S>.12))
+ let marks=[],names=[],used=[]
+ function reserve(x,y,w,h){
+ if(x<w||y<h||x>W-w||y>H-h||used.some(t=>Math.abs(x-t[0])<w+t[2]&&Math.abs(y-t[1])<h+t[3]))return false
+ used.push([x,y,w,h]);return true
+ }
+ for(let r of visible){
+ let [name,type,k,p,,,,,foot,major]=r,width=clamp(S*5,1.5,12)*(foot?.65:major?1.38:type=='service'||type=='track'?.78:1)
+ let path=new Path2D(),dist=0,next=35,best=0,tag
+ for(let j=0;j<p.length-2;j+=2){
+ let a=p[j],b=p[j+1],dx=p[j+2]-a,dy=p[j+3]-b,x=px(a/100+549000),y=py(b/100+5496000),u=dx*S/100,v=-dy*S/100,L=Math.hypot(u,v)
+ if(!j)path.moveTo(x,y);path.lineTo(x+u,y+v)
+ const count=(a,d)=>Math.max(0,Math.floor((Math.max(a,a+d)-1)/100)-Math.floor(Math.min(a,a+d)/100))
+ let nx=count(a,dx),ny=count(b,dy)
+ if(Math.max(x,x+u)<-10||Math.min(x,x+u)>W+10||Math.max(y,y+v)<-10||Math.min(y,y+v)>H+10){k+=nx+ny+1;continue}
+ if(L>best&&x+u/2>0&&x+u/2<W&&y+v/2>0&&y+v/2<H){best=L;tag=[name,x+u/2,y+v/2,Math.atan2(v,u),major]}
+ let ax=dx>0?100-a%100:a%100||100,ay=dy>0?100-b%100:b%100||100,t=0
+ c.lineCap='butt'
+ for(let z=0;z<=nx+ny;z++){
+ let tx=ax/Math.abs(dx),ty=ay/Math.abs(dy),end=Math.min(1,tx,ty),g=grades[k++]
+ if(tx<=ty)ax+=100;else ay+=100
+ let mid=(end+t)/2,xx=x+mid*u,yy=y+mid*v
+ if(end>t&&xx>-20&&xx<W+20&&yy>-20&&yy<H+20){
+ let pad=Math.min(.38/L,(end-t)*.48)
+ if(S<.35)pad=.55/L
+ paint(x+u*(t-pad),y+v*(t-pad),x+u*(end+pad),y+v*(end+pad),color(g),width)
+ if(S>.48&&dist+mid*L>=next&&Math.abs(g)>=20&&g!==-32768){
+ marks.push([xx,yy,Math.atan2(v,u)+(g<0?Math.PI:0),Math.abs(g)]);next=dist+mid*L+105
+ }
+ }
+ t=end
+ }
+ dist+=L
+ }
+ if(foot&&S>.32){c.strokeStyle='#fffef9';c.lineWidth=width+.4;c.setLineDash([2.5,7]);c.stroke(path);c.setLineDash([])}
+ if(tag&&name&&dist>50&&S>.25)names.push(tag)
+ }
+ for(let [name,type,x,y] of places){
+ if(type=='city'&&S>.35||type=='suburb'&&S<.35||S<.14&&!['city','town','village'].includes(type))continue
+ if(reserve(px(x),py(y),name.length*5,14))label(name.toUpperCase(),px(x),py(y),15,0,'#405958')
+ }
+ let shown=new Set()
+ for(let [name,x,y,a,major] of names.reverse()){
+ if(shown.has(name)||!reserve(x,y,name.length*3.4+6,15))continue
+ shown.add(name);label(name,x,y,major?13:12,Math.sin(a)*Math.cos(a)*.45)
+ }
+ for(let [x,y,a,g] of marks.reverse()){
+ if(!reserve(x,y,10,10))continue
+ c.save();c.translate(x,y);c.rotate(a);c.beginPath();c.moveTo(-3,-4);c.lineTo(2,0);c.lineTo(-3,4);c.lineWidth=5;c.strokeStyle='#fff';c.stroke();c.lineWidth=2.3;c.strokeStyle='#172927';c.stroke();c.restore()
+ if((g>=100||S>=3)&&reserve(x,y-17,21,6))label((g/10).toFixed(1)+'%',x,y-17,11)
+ }
+ if(selected){c.beginPath();c.arc(px(selected[0]),py(selected[1]),9,0,Math.PI*2);c.strokeStyle='white';c.lineWidth=6;c.stroke();c.strokeStyle='#133832';c.lineWidth=3;c.stroke()}
+}
+function inspect(x,y){
+ let min=17,hit
+ for(let r of visible){
+ let [name,type,k,p]=r
+ for(let j=0;j<p.length-2;j+=2){
+ let a=p[j],b=p[j+1],dx=p[j+2]-a,dy=p[j+3]-b,u=dx*S/100,v=-dy*S/100,h=px(a/100+549000),l=py(b/100+5496000)
+ let t=clamp(((x-h)*u+(y-l)*v)/(u*u+v*v),1e-8,1-1e-8),d=Math.hypot(x-h-t*u,y-l-t*v)
+ function passed(a,dx,t){return dx>0?Math.floor((a+dx*t)/100)-Math.floor(a/100):Math.ceil(a/100)-Math.ceil((a+dx*t)/100)}
+ if(d<min){
+ min=d
+ let g=grades[k+passed(a,dx,t)+passed(b,dy,t)]
+ hit=[name,type,g,Math.atan2(dx*Math.sign(g),dy*Math.sign(g)),549000+(a+dx*t)/100,5496000+(b+dy*t)/100]
+ }
+ k+=1+passed(a,dx,1-1e-8)+passed(b,dy,1-1e-8)
+ }
+ }
+ card.hidden=!hit;selected=null
+ if(hit){
+ let [name,type,g,angle,x,y]=hit;selected=[x,y]
+ $('#street').textContent=name||'Unnamed '+type.replaceAll('_',' ')
+ $('#kind').textContent=type.replaceAll('_',' ')
+ $('#readout').textContent=g===-32768?'No terrain data':g===0?'0.0% · Level':(Math.abs(g)/10).toFixed(1)+'% uphill '+['N','NE','E','SE','S','SW','W','NW'][Math.round(angle*4/Math.PI+8)%8]
+ }
+ schedule()
+}
+function move(a,b,s){
+ X=clamp(a,549000,586000);Y=clamp(b,5496000,5534000);S=clamp(s,.055,45);schedule()
+}
+function zoom(f,x=W/2,y=H/2){
+ let s=clamp(S*f,.055,45)
+ move(X+(x-W/2)*(1/S-1/s),Y-(y-H/2)*(1/S-1/s),s)
+}
+let pointers=new Map(),start
+function pair(){
+ let [a,b]=pointers.values();b=b||a
+ return [(a[0]+b[0])/2,(a[1]+b[1])/2,Math.hypot(a[0]-b[0],a[1]-b[1])]
+}
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.offsetX,e.offsetY]);start=pointers.size===1?pair():null;q.blur()}
+cv.onpointermove=e=>{
+ if(!pointers.has(e.pointerId))return
+ let [a,b,d]=pair();pointers.set(e.pointerId,[e.offsetX,e.offsetY]);let [x,y,r]=pair()
+ if(start&&Math.hypot(x-start[0],y-start[1])>5)start=null
+ if(d&&r)zoom(r/d,a,b);move(X+(a-x)/S,Y+(y-b)/S,S)
+}
+cv.onpointerup=e=>{if(start)inspect(...start.slice(0,2));pointers.delete(e.pointerId);start=null}
+cv.onpointercancel=e=>{pointers.delete(e.pointerId);start=null}
+cv.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.002),e.offsetX,e.offsetY)}
+$('#plus').onclick=()=>zoom(1.7);$('#minus').onclick=()=>zoom(1/1.7)
+$('article button').onclick=()=>{selected=null;card.hidden=true;schedule()}
+$('#home').onclick=()=>{$('article button').click();q.value='';move(566430,5516000,.85)}
+function norm(s){return s.toLowerCase().replaceAll('ß','ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
+q.oninput=q.onfocus=()=>{
+ let box=$('#results'),s=norm(q.value.trim());box.replaceChildren();if(!s||!grades)return
+ let rows=places.map(([n,t,x,y])=>[n,x,y,t])
+ for(let [n,t,k,p,a,b,d,e] of lines)if(n&&norm(n).includes(s))rows.push([n,(a+d)/2,(b+e)/2,'street'])
+ rows=rows.filter(r=>norm(r[0]).includes(s)).sort((a,b)=>norm(a[0]).indexOf(s)-norm(b[0]).indexOf(s)||a[0].length-b[0].length||Math.hypot(a[1]-X,a[2]-Y)-Math.hypot(b[1]-X,b[2]-Y))
+ let hits=[]
+ for(let [n,x,y,t] of rows){
+ if(hits.some(r=>n==r[0]&&Math.hypot(r[1]-x,r[2]-y)<2000))continue
+ hits.push([n,x,y]);let btn=document.createElement('button');btn.type='button'
+ let nearest=places.reduce((a,b)=>Math.hypot(a[2]-x,a[3]-y)<Math.hypot(b[2]-x,b[3]-y)?a:b)
+ btn.textContent=n+' · '+(t=='street'?nearest[0]:t)
+ btn.onclick=()=>{q.value=n;box.replaceChildren();$('article button').click();move(x,y,t=='street'?2:.65);q.blur()}
+ box.append(btn);if(hits.length==6)break
+ }
+}
+q.onblur=()=>setTimeout(()=>$('#results').replaceChildren(),220)
+$('form').onsubmit=e=>{e.preventDefault();$('#results button')?.click()}
+$('#print').onclick=()=>window.print()
+let isPrint=false
+window.onbeforeprint=()=>{isPrint=true;draw(true)}
+window.onafterprint=()=>{isPrint=false;schedule()}
+window.onresize=()=>isPrint?draw(true):schedule()
+new ResizeObserver(()=>{if(cv.clientWidth!==W||cv.clientHeight!==H)draw(isPrint)}).observe(cv)
+openMap().catch(e=>{$('#loading').textContent='Use a current browser with gzip support.';console.error(e)})
+</script></html>
