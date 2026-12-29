@@ -6,17 +6,17 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='84' font-size='84'%3E🚲%3C/text%3E%3C/svg%3E">
   <title>Würzburg · Gradient atlas</title>
   <link rel="stylesheet" href="vendor/leaflet.css">
-  <link rel="stylesheet" href="style.css?v=inline3">
+  <link rel="stylesheet" href="style.css?v=zoom1">
   <script defer src="vendor/leaflet.js"></script>
-  <script defer src="coverage.js?v=inline3"></script>
+  <script defer src="coverage.js?v=zoom1"></script>
   <script defer src="palette.js"></script>
   <script defer src="labels.js"></script>
   <script defer src="search.js"></script>
   <script defer src="inspect.js"></script>
-  <script defer src="map.js?v=inline3"></script>
+  <script defer src="map.js?v=zoom1"></script>
   <script defer src="vendor/jspdf.umd.min.js"></script>
-  <script defer src="pdf.js?v=inline3"></script>
-  <script defer src="image.js?v=inline4"></script>
+  <script defer src="pdf.js?v=zoom1"></script>
+  <script defer src="image.js?v=zoom1"></script>
 </head>
 <body>
   <header>
@@ -34,7 +34,13 @@
       <div id="results"></div>
     </form>
     <section id="layers" aria-label="Layer settings">
-      <div class="layer headings"><span>Layer</span><span>Opacity</span><span>Detail · tiles</span></div>
+      <div class="layer headings">
+        <span>Layer</span><span>Opacity</span>
+        <label title="Fix tile and label levels as you zoom the map">
+          <input type="checkbox" id="absolute-zoom" autocomplete="off"> Absolute zoom
+        </label>
+        <span id="map-zoom" title="Current map zoom"></span>
+      </div>
       <div class="layer">
         <label><input id="base" type="checkbox" checked> OSM</label>
         <input id="base-opacity" aria-label="OSM opacity" type="range" min="0" max="100" value="85">
@@ -70,6 +76,7 @@
   </header>
   <main>
     <div id="map" aria-label="Street and walking path gradients"></div>
+    <div role="status" id="zoom-warning" hidden></div>
     <div role="status" id="status" hidden></div>
   </main>
   <footer>

@@ -97,6 +97,40 @@ function offsetName(value) {
   return value > 0 ? "z+" + value : value < 0 ? "z−" + Math.abs(value) : "z";
 }
 
+const absoluteZoom = document.querySelector("#absolute-zoom");
+const zoomWarning = document.querySelector("#zoom-warning");
+
+function zoomName(value) {
+  return absoluteZoom.checked ? "z" + value : offsetName(value);
+}
+
+// A fixed z19 at city scale could request hundreds of thousands of tiles.
+// Pause only the oversized grid, keeping its chosen level for zooming back in.
+function minimumViewZoom(level) {
+  const size = map.getSize();
+  for (let zoom = map.getMinZoom(); zoom < level; zoom++) {
+    const pixels = size.multiplyBy(2 ** (level - zoom));
+    const columns = Math.ceil(pixels.x / 256) + 1;
+    const rows = Math.ceil(pixels.y / 256) + 1;
+    if (columns * rows <= 512 && Math.max(pixels.x, pixels.y) <= 16384) return zoom;
+  }
+  return level;
+}
+
+function paused(layer) {
+  return map.hasLayer(layer) && layer.options.opacity > 0 && map.getZoom() < layer.options.minZoom;
+}
+
+function updateZoomWarning() {
+  const waiting = [osm, overlay].filter(paused);
+  zoomWarning.hidden = !waiting.length;
+  if (waiting.length) {
+    const names = waiting.map(layer => layer === osm ? "OSM" : "Grades").join(" and ");
+    const minimum = Math.max(...waiting.map(layer => layer.options.minZoom));
+    zoomWarning.textContent = names + " paused. Zoom in to z" + minimum + " or lower the selected detail.";
+  }
+}
+
 function bindLayerControls(layer, id, sliderId, firstZoom, lastZoom) {
   const toggle = document.getElementById(id);
   const slider = document.getElementById(sliderId);
@@ -105,30 +139,37 @@ function bindLayerControls(layer, id, sliderId, firstZoom, lastZoom) {
 
   function updateReadout() {
     const zoom = sourceZoom(layer);
-    const requested = offsetName(detail.valueAsNumber);
+    const requested = zoomName(detail.valueAsNumber);
     detail.setAttribute("aria-valuetext", requested);
     document.getElementById(sliderId + "-value").value = slider.value + "%";
-    source.value = toggle.checked ? requested + " · z" + zoom : "off";
+    source.value = absoluteZoom.checked ? requested : requested + " · z" + zoom;
+    if (!toggle.checked && !absoluteZoom.checked) source.value = "off";
     source.title = "Map z" + map.getZoom() + " · Available tiles z" + firstZoom + "–" + lastZoom;
     slider.title = slider.value + "% opacity";
   }
 
   function applyDetail() {
-    const offset = Number(detail.value);
-    if (layer.options.zoomOffset !== offset) {
+    const fixed = absoluteZoom.checked;
+    const value = detail.valueAsNumber;
+    const offset = fixed ? 0 : value;
+    // In absolute mode Leaflet scales a single native grid at every map zoom.
+    const options = {
+      tileSize: 256 / 2 ** offset,
+      zoomOffset: offset,
+      minNativeZoom: fixed ? value : firstZoom - offset,
+      maxNativeZoom: fixed ? value : lastZoom - offset,
+      minZoom: fixed ? minimumViewZoom(value) : 0
+    };
+    if (Object.keys(options).some(key => layer.options[key] !== options[key])) {
       // Remove the previous tile grid, including any pending image requests.
       const enabled = map.hasLayer(layer);
       if (enabled) map.removeLayer(layer);
-      L.setOptions(layer, {
-        tileSize: 256 / 2 ** offset,
-        zoomOffset: offset,
-        minNativeZoom: firstZoom - offset,
-        maxNativeZoom: lastZoom - offset
-      });
+      L.setOptions(layer, options);
       if (enabled) layer.addTo(map);
     }
     updateReadout();
     updateHint();
+    updateZoomWarning();
     showSteepLabels();
   }
 
@@ -144,9 +185,12 @@ function bindLayerControls(layer, id, sliderId, firstZoom, lastZoom) {
     updateReadout();
   };
   detail.oninput = applyDetail;
-  // Only Leaflet's tile grid is clamped. Keep the requested offset at every zoom.
+  map.on("resize", () => {
+    if (absoluteZoom.checked) applyDetail();
+  });
   map.on("zoomend", updateReadout);
   applyDetail();
+  return applyDetail;
 }
 
 const bands = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 25];
@@ -160,16 +204,20 @@ gradeColors.forEach((color, index) => {
 function updateHint() {
   const zoom = sourceZoom(overlay);
   let hint = "Tap a line for its grade.";
-  if (zoom < 14) hint = "Overview · Zoom in for paths and local grades.";
-  else if (zoom < 16) hint = "Zoom in for uphill arrows.";
+  if (zoom < 14) {
+    hint = absoluteZoom.checked ? "Set Grades to z14 or higher for local grades." : "Overview · Zoom in for paths and local grades.";
+  } else if (zoom < 16) {
+    hint = absoluteZoom.checked ? "Set Grades to z16 for uphill arrows." : "Zoom in for uphill arrows.";
+  }
   document.querySelector("#hint").textContent = hint;
 }
 map.on("zoomend", updateHint);
 
 let latestClick = 0;
 map.on("click", async event => {
-  if (!map.hasLayer(overlay) || !overlay.options.opacity) return;
+  if (!map.hasLayer(overlay) || paused(overlay) || !overlay.options.opacity) return;
   if (sourceZoom(overlay) < 14) {
+    if (absoluteZoom.checked) return showMessage("Set Grades to z14 or higher to inspect roads.");
     map.setView(event.latlng, 15);
     return;
   }
@@ -259,7 +307,8 @@ const labelSize = document.querySelector("#label-size");
 // Each additional level halves both dimensions, including the border.
 // Scale a child element so Leaflet can still position the marker itself.
 function currentLabelScale() {
-  return labelToggle.checked ? 2 ** -Number(labelSize.value) : 0;
+  const offset = labelSize.valueAsNumber - (absoluteZoom.checked ? map.getZoom() : 0);
+  return labelToggle.checked ? 2 ** -offset : 0;
 }
 
 labelToggle.onchange = showSteepLabels;
@@ -268,12 +317,13 @@ labelSize.oninput = showSteepLabels;
 function showSteepLabels() {
   labels.clearLayers();
   const scale = currentLabelScale();
-  const sizeText = offsetName(labelSize.valueAsNumber) + " · " + 100 * 2 ** -labelSize.valueAsNumber + "%";
+  const level = zoomName(labelSize.valueAsNumber);
+  const sizeText = absoluteZoom.checked ? level : level + " · " + 100 * 2 ** -labelSize.valueAsNumber + "%";
   labelSize.setAttribute("aria-valuetext", sizeText);
-  document.querySelector("#label-value").value = scale ? sizeText : "off";
+  document.querySelector("#label-value").value = (scale || absoluteZoom.checked) ? sizeText : "off";
   const width = 44 * scale;
   const height = 18 * scale;
-  if (!scale || sourceZoom(overlay) < 17 || !map.hasLayer(overlay) || !overlay.options.opacity) return;
+  if (!scale || paused(overlay) || sourceZoom(overlay) < 17 || !map.hasLayer(overlay) || !overlay.options.opacity) return;
 
   const bounds = map.getBounds();
   const viewport = map.getSize();
@@ -289,7 +339,7 @@ function showSteepLabels() {
         const pixel = map.latLngToContainerPoint(point);
         const margin = width / 2 + 2;
         if (pixel.x < margin || pixel.x > viewport.x - margin || pixel.y < height + 5 * scale + 1) continue;
-        if (placed.some(other => other.distanceTo(pixel) < 93)) continue;
+        if (placed.some(other => other.distanceTo(pixel) < Math.max(93, 50 * scale))) continue;
         placed.push(pixel);
         const badge = document.createElement("span");
         badge.className = "grade-badge";
@@ -310,5 +360,35 @@ map.on("moveend", showSteepLabels);
 overlay.on("add remove", showSteepLabels);
 
 // Initialise after the label group and controls exist.
-bindLayerControls(osm, "base", "base-opacity", 0, 19);
-bindLayerControls(overlay, "roads", "opacity", 12, 18);
+const applyBase = bindLayerControls(osm, "base", "base-opacity", 0, 19);
+const applyGrades = bindLayerControls(overlay, "roads", "opacity", 12, 18);
+
+// Remember both sets independently. Seed fixed levels from the current view
+// on the first switch, including the two virtual label levels above map z19.
+const zoomControls = [
+  {input: document.querySelector("#base-detail"), max: 19, initial: () => sourceZoom(osm)},
+  {input: document.querySelector("#roads-detail"), max: 18, initial: () => sourceZoom(overlay)},
+  {input: labelSize, max: 21, initial: () => map.getZoom() + labelSize.valueAsNumber}
+];
+absoluteZoom.onchange = () => {
+  const fixed = absoluteZoom.checked;
+  for (const control of zoomControls) {
+    const {input} = control;
+    control[fixed ? "relative" : "absolute"] = input.valueAsNumber;
+    const next = fixed ? control.absolute ?? control.initial() : control.relative;
+    input.min = fixed ? 12 : input === labelSize ? 0 : -2;
+    input.max = fixed ? control.max : 2;
+    input.value = next;
+  }
+  applyBase();
+  applyGrades();
+};
+
+function updateMapZoom() {
+  document.querySelector("#map-zoom").textContent = "z" + map.getZoom();
+  updateZoomWarning();
+}
+map.on("zoomend", updateMapZoom);
+document.querySelector("#layers").addEventListener("input", updateZoomWarning);
+document.querySelector("#layers").addEventListener("change", updateZoomWarning);
+updateMapZoom();

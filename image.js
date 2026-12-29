@@ -15,6 +15,7 @@ function imageView() {
 function updateImageSize() {
   const view = imageView();
   imageSize.value = view ? view.width + " × " + view.height + " · z" + view.zoom : "No layers";
+  if (!zoomWarning.hidden) imageSize.value = "Zoom in to export";
   saveImage.title = imageSize.value;
 }
 map.on("zoomend resize", updateImageSize);
@@ -64,6 +65,7 @@ function downloadImage(blob, name) {
 let activeJob;
 async function exportImage() {
   if (activeJob) return activeJob.abort();
+  if (!zoomWarning.hidden) return showMessage(zoomWarning.textContent);
   const view = imageView();
   if (!view) return showMessage("Enable a layer before exporting.");
   if (mapContainer.querySelector(".leaflet-zoom-anim")) {
