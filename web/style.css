@@ -30,7 +30,7 @@ form { flex: 1; position: relative; margin: auto; max-width: 430px; min-width: 0
 .layers { display: grid; gap: 4px; }
 .layer {
   display: grid;
-  grid-template-columns: 78px 118px 60px 30px;
+  grid-template-columns: 78px 118px 64px 64px;
   align-items: center;
   gap: 8px;
 }
@@ -43,7 +43,8 @@ form { flex: 1; position: relative; margin: auto; max-width: 430px; min-width: 0
   padding: 3px;
   cursor: pointer;
 }
-.layer output { font-size: 12px; font-variant-numeric: tabular-nums; }
+.layer select:disabled { cursor: default; }
+.layer output { white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; }
 .actions { display: flex; gap: 6px; }
 .actions button { padding: 10px; }
 button:disabled { opacity: .6; cursor: wait; }
@@ -75,7 +76,7 @@ footer { flex-wrap: wrap; gap: 8px 20px; }
   header, footer { padding: 8px; gap: 6px; }
   header { flex-wrap: wrap; }
   .layers { order: 4; width: 100%; justify-content: center; gap: 8px; }
-  .layer { grid-template-columns: 76px minmax(60px,1fr) 58px 28px; }
+  .layer { grid-template-columns: 76px minmax(46px,1fr) 61px 58px; }
   .layers { grid-template-columns: minmax(0, 480px); }
   .brand svg { display: none; }
   h1 { font-size: 17px; }

@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Würzburg · Gradient atlas</title>
   <link rel="stylesheet" href="vendor/leaflet.css">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=5levels">
   <script defer src="vendor/leaflet.js"></script>
   <script defer src="coverage.js"></script>
   <script defer src="palette.js"></script>
   <script defer src="labels.js"></script>
   <script defer src="search.js"></script>
   <script defer src="inspect.js"></script>
-  <script defer src="map.js"></script>
+  <script defer src="map.js?v=5levels"></script>
   <script defer src="vendor/jspdf.umd.min.js"></script>
   <script defer src="pdf.js"></script>
 </head>
@@ -29,12 +29,14 @@
       <input id="query" type="search" aria-label="Find a street or district" placeholder="Street or district" autocomplete="off">
       <div id="results"></div>
     </form>
-    <div class="layers">
+    <div class="layers" aria-label="Tile detail relative to map zoom">
       <div class="layer">
         <label><input id="base" type="checkbox" checked> OSM</label>
         <input id="base-opacity" aria-label="OSM opacity" type="range" min="0" max="100" value="85">
         <select id="base-detail" aria-label="OSM detail">
-          <option value="0">z</option>
+          <option value="-2">z−2</option>
+          <option value="-1">z−1</option>
+          <option value="0" selected>z</option>
           <option value="1">z+1</option>
           <option value="2">z+2</option>
         </select>
@@ -44,7 +46,9 @@
         <label><input id="roads" type="checkbox" checked> Grades</label>
         <input id="opacity" aria-label="Grade layer opacity" type="range" min="0" max="100" value="90">
         <select id="roads-detail" aria-label="Grade layer detail">
-          <option value="0">z</option>
+          <option value="-2">z−2</option>
+          <option value="-1">z−1</option>
+          <option value="0" selected>z</option>
           <option value="1">z+1</option>
           <option value="2">z+2</option>
         </select>

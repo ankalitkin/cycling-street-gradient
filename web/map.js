@@ -67,22 +67,65 @@ function toggleLayer(layer, enabled) {
   else map.removeLayer(layer);
 }
 
-// A z+1 tile spans half the width and height at the current scale.
-// Leaflet caps the grid zoom before applying zoomOffset to the URL.
+// Leaflet uses the map zoom for the tile grid. Halving the display width
+// of each tile doubles both grid coordinates and keeps the map aligned.
 function sourceZoom(layer) {
   return Math.min(map.getZoom(), layer.options.maxNativeZoom) + layer.options.zoomOffset;
 }
 
-function bindLayerControls(layer, id, sliderId, nativeLimit) {
+function bindLayerControls(layer, id, sliderId, firstZoom, lastZoom) {
   const toggle = document.getElementById(id);
   const slider = document.getElementById(sliderId);
   const detail = document.getElementById(id + "-detail");
   const source = document.getElementById(id + "-source");
 
   function updateReadout() {
-    source.value = toggle.checked ? "z" + sourceZoom(layer) : "off";
-    source.title = "Actual tile zoom (maximum z" + nativeLimit + ")";
+    const zoom = sourceZoom(layer);
+    const limit = zoom === lastZoom ? " max" : zoom === firstZoom ? " min" : "";
+    source.value = toggle.checked ? "z" + zoom + limit : "off";
+    source.title = "Map z" + map.getZoom() + " · Available tiles z" + firstZoom + "–" + lastZoom;
     slider.title = slider.value + "% opacity";
+  }
+
+  function applyDetail() {
+    const offset = Number(detail.value);
+    if (layer.options.zoomOffset !== offset) {
+      // Remove the previous tile grid, including any pending image requests.
+      const enabled = map.hasLayer(layer);
+      if (enabled) map.removeLayer(layer);
+      L.setOptions(layer, {
+        tileSize: 256 / 2 ** offset,
+        zoomOffset: offset,
+        minNativeZoom: firstZoom - offset,
+        maxNativeZoom: lastZoom - offset
+      });
+      if (enabled) layer.addTo(map);
+    }
+    updateReadout();
+    updateHint();
+    showSteepLabels();
+  }
+
+  function refreshChoices() {
+    const zoom = map.getZoom();
+    const normal = Math.min(zoom, lastZoom);
+    // Keep standard Leaflet overzoom at z. Exclude choices that would
+    // silently load the same native tiles as z or another option.
+    for (const option of detail.options) {
+      const offset = Number(option.value);
+      const target = zoom + offset;
+      option.disabled = offset !== 0 &&
+        (target < firstZoom || target > lastZoom || target === normal);
+    }
+    const selected = detail.selectedOptions[0];
+    if (selected.disabled) {
+      const capped = Math.max(firstZoom, Math.min(lastZoom, zoom + Number(selected.value)));
+      detail.value = String(capped === normal ? 0 : capped - zoom);
+    }
+    const onlyNormal = [...detail.options].every(option => option.disabled || option.value === "0");
+    detail.disabled = !toggle.checked || onlyNormal;
+    detail.title = onlyNormal ? "Zoom out to change tile detail" : "Tile detail relative to map z" + zoom;
+    applyDetail();
   }
 
   slider.oninput = () => {
@@ -90,35 +133,16 @@ function bindLayerControls(layer, id, sliderId, nativeLimit) {
     updateReadout();
     if (layer === overlay) showSteepLabels();
   };
-
   toggle.onchange = () => {
     toggleLayer(layer, toggle.checked);
-    slider.disabled = detail.disabled = !toggle.checked;
+    slider.disabled = !toggle.checked;
     map.closePopup();
-    updateReadout();
-    showSteepLabels();
+    refreshChoices();
   };
-
-  detail.onchange = () => {
-    const offset = Number(detail.value);
-    const enabled = map.hasLayer(layer);
-    if (enabled) map.removeLayer(layer);
-    L.setOptions(layer, {
-      tileSize: 256 / 2 ** offset,
-      zoomOffset: offset,
-      maxNativeZoom: nativeLimit - offset
-    });
-    if (enabled) layer.addTo(map);
-    updateReadout();
-    updateHint();
-    showSteepLabels();
-  };
-  map.on("zoomend", updateReadout);
-  updateReadout();
+  detail.onchange = applyDetail;
+  map.on("zoomend", refreshChoices);
+  refreshChoices();
 }
-
-bindLayerControls(osm, "base", "base-opacity", 19);
-bindLayerControls(overlay, "roads", "opacity", 17);
 
 const bands = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 25];
 gradeColors.forEach((color, index) => {
@@ -133,6 +157,7 @@ function updateHint() {
   let hint = "Tap a line for its grade.";
   if (zoom < 14) hint = "Overview · Zoom in for paths and local grades.";
   else if (zoom < 16) hint = "Zoom in for uphill arrows.";
+  if (map.getZoom() >= 17) hint = "Grades end at z17. Zoom out to z15 for all five detail levels.";
   document.querySelector("#hint").textContent = hint;
 }
 map.on("zoomend", updateHint);
@@ -255,3 +280,7 @@ function showSteepLabels() {
 }
 map.on("moveend", showSteepLabels);
 overlay.on("add remove", showSteepLabels);
+
+// Initialise after the label group and controls exist.
+bindLayerControls(osm, "base", "base-opacity", 0, 19);
+bindLayerControls(overlay, "roads", "opacity", 12, 17);
