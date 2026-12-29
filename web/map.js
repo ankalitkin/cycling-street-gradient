@@ -1,10 +1,28 @@
 const home = [49.792, 9.923];
 const map = L.map("map", {
   minZoom: 12,
+  zoomDelta: 1,
+  zoomSnap: 1,
+  scrollWheelZoom: false,
   maxZoom: 19,
   maxBounds: [[49.58, 9.6], [50, 10.26]],
   fadeAnimation: false
 }).setView(home, 16);
+
+// Leaflet normally converts a large wheel delta to several zoom levels.
+// Group one wheel burst into a single step, keeping the cursor fixed.
+let wheelTimer;
+const mapContainer = map.getContainer();
+mapContainer.addEventListener("wheel", event => {
+  event.preventDefault();
+  if (!event.deltaY) return;
+  const direction = Math.sign(event.deltaY);
+  const anchor = map.mouseEventToContainerPoint(event);
+  clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(() => {
+    map.setZoomAround(anchor, map.getZoom() - direction, {animate: false});
+  }, 65);
+}, {passive: false});
 
 const osmURL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const osm = L.tileLayer(osmURL, {
@@ -75,6 +93,10 @@ function sourceZoom(layer) {
   return gridZoom + zoomOffset;
 }
 
+function offsetName(value) {
+  return value > 0 ? "z+" + value : value < 0 ? "z−" + Math.abs(value) : "z";
+}
+
 function bindLayerControls(layer, id, sliderId, firstZoom, lastZoom) {
   const toggle = document.getElementById(id);
   const slider = document.getElementById(sliderId);
@@ -83,8 +105,10 @@ function bindLayerControls(layer, id, sliderId, firstZoom, lastZoom) {
 
   function updateReadout() {
     const zoom = sourceZoom(layer);
-    const limit = zoom === lastZoom ? " max" : zoom === firstZoom ? " min" : "";
-    source.value = toggle.checked ? "z" + zoom + limit : "off";
+    const requested = offsetName(detail.valueAsNumber);
+    detail.setAttribute("aria-valuetext", requested);
+    document.getElementById(sliderId + "-value").value = slider.value + "%";
+    source.value = toggle.checked ? requested + " · z" + zoom : "off";
     source.title = "Map z" + map.getZoom() + " · Available tiles z" + firstZoom + "–" + lastZoom;
     slider.title = slider.value + "% opacity";
   }
@@ -119,7 +143,7 @@ function bindLayerControls(layer, id, sliderId, firstZoom, lastZoom) {
     map.closePopup();
     updateReadout();
   };
-  detail.onchange = applyDetail;
+  detail.oninput = applyDetail;
   // Only Leaflet's tile grid is clamped. Keep the requested offset at every zoom.
   map.on("zoomend", updateReadout);
   applyDetail();
@@ -223,7 +247,6 @@ document.addEventListener("pointerdown", event => {
   if (!event.target.closest("form")) results.replaceChildren();
 });
 
-document.querySelector("#print").onclick = () => window.print();
 window.addEventListener("beforeprint", () => map.invalidateSize({ animate: false }));
 window.addEventListener("afterprint", () => map.invalidateSize({ animate: false }));
 
@@ -240,11 +263,14 @@ function currentLabelScale() {
 }
 
 labelToggle.onchange = showSteepLabels;
-labelSize.onchange = showSteepLabels;
+labelSize.oninput = showSteepLabels;
 
 function showSteepLabels() {
   labels.clearLayers();
   const scale = currentLabelScale();
+  const sizeText = offsetName(labelSize.valueAsNumber) + " · " + 100 * 2 ** -labelSize.valueAsNumber + "%";
+  labelSize.setAttribute("aria-valuetext", sizeText);
+  document.querySelector("#label-value").value = scale ? sizeText : "off";
   const width = 44 * scale;
   const height = 18 * scale;
   if (!scale || sourceZoom(overlay) < 17 || !map.hasLayer(overlay) || !overlay.options.opacity) return;

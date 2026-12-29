@@ -22,7 +22,7 @@ The `master` branch contains source and documentation. The `gh-pages` branch con
 | Only source, a Git bundle or `map.bin` | These are developer inputs. Follow the build instructions in `DEVELOPER.md` or obtain the populated viewer. |
 | Only `Wurzburg-XYZ.zip` | This is the transparent image layer for another map. It has no search, inspection panel or application. |
 
-The local launcher uses standard Python 3, opens a browser and serves the files on this computer only. Leave its terminal open. Press Ctrl+C to stop it. For basic viewing you can also open `index.html` directly. Use the launcher for PDF export because browsers can restrict image access from local files.
+The local launcher uses standard Python 3, opens a browser and serves the files on this computer only. Leave its terminal open. Press Ctrl+C to stop it. For basic viewing you can also open `index.html` directly. Use the launcher for image and PDF export because browsers can restrict image access from local files.
 
 With a complete local copy, grades, labels, search and inspection work offline. Uncheck **OSM** when offline. With OSM enabled, your browser requests background images for the viewed area from OpenStreetMap. Street searches run on your device. There is no account, trip recording or live traffic feed.
 
@@ -60,7 +60,7 @@ The colour scale uses two-percentage-point bands up to 20%. The lower boundary i
 
 ## Adjust the map
 
-The map zoom **z** determines the area you see. Each of the **OSM** and **Grades** rows has a visibility switch, an opacity slider and its own detail selector. The selector changes the level of detail within that area.
+The map zoom **z** determines the area you see. A wheel gesture or a click on + or − changes the zoom by one level. Each of the **OSM** and **Grades** rows has a visibility switch, an opacity slider and its own detail slider. The slider changes the level of detail within that area.
 
 | Setting | Appearance at the same map scale |
 | --- | --- |
@@ -81,13 +81,17 @@ Use the actual **Grades** readout to know what is visible.
 | z17 | Automatic steep-grade labels when enabled |
 | z18 | Finer drawing of the same terrain measurements, including paths, arrows and labels |
 
-Switch off **Labels** to hide the automatic percentages while keeping tap inspection. The label selector scales the entire badge independently of the map layers. Choose **z** for full size, **z+1** for half width and height, or **z+2** for one quarter. The smallest labels can be difficult to read on paper.
+Switch off **Labels** to hide the automatic percentages while keeping tap inspection. The label slider scales the entire badge independently of the map layers. Choose **z** for full size, **z+1** for half width and height, or **z+2** for one quarter. The smallest labels can be difficult to read on paper.
 
 ## Print or export
 
-**Print** uses the browser print dialog. **PDF** downloads one A5 landscape sheet, cropping the visible map symmetrically around its centre to fit the frame. Position the important streets near the centre, wait for the images to load and check the saved sheet before printing.
+Choose **PNG** (lossless) or **JPG** (smaller, lossy) beside **Save image**. The download contains the full map view as a single image. The highest visible tile zoom sets its native resolution. For example, with map z16, OSM z+1 and Grades z, a 1000 × 600 view produces 2000 × 1200 pixels. The browser enlarges the z16 grades and arrows twofold over the native z17 background. The same rule works with Grades above OSM. Automatic badges and an open road popup follow their screen positions and relative sizes.
 
-PDF uses the actual layer zooms, visibility, opacity and label settings. The print resolution follows from the visible area and the source zooms. There is no DPI control. For the example sheet we used map z17, OSM z+1, Grades z and full-size labels. A 1140 × 630 pixel crop gives 300 dpi for OSM and 150 dpi for grades at actual size. A different window size can change the crop and resolution. Use colour and print at actual size to reproduce the example.
+Wait for the map to load before saving. Use a recent browser with OffscreenCanvas on GitHub Pages or the local launcher. **Cancel** stops an image export. If a large image exceeds browser memory, reduce the highest detail setting or shrink the window.
+
+Choose **A5** (default) through **A0** beside **Save PDF**. This downloads one landscape sheet, cropping the visible map symmetrically around its centre to fit the frame. Position the important streets near the centre, wait for the images to load and check the saved sheet before printing.
+
+PDF embeds each visible layer separately at its own native pixel resolution. It uses the current opacity and label settings. The print resolution follows from the visible area and the source zooms. There is no DPI control. For the A5 example sheet we used map z17, OSM z+1, Grades z and full-size labels. A 1140 × 630 pixel crop gives 300 dpi for OSM and 150 dpi for grades at actual size. A different window size can change the crop and resolution. Use colour and print at actual size to reproduce the example.
 
 ## Where errors can appear
 

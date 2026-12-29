@@ -33,6 +33,7 @@ Bavarian DGM1  → fetch.py   → terrain/ ───┴→ build.py → map.bin
 web/index.html + local scripts, vendor libraries and generated assets
        ├─ map.js     → Leaflet, OSM background, grade tiles, badges, search
        ├─ inspect.js → on-demand point lookup
+       ├─ image.js → render-image.js worker → one PNG or JPG
        └─ pdf.js     → two native-resolution images and vector annotations
 ```
 
@@ -156,7 +157,11 @@ The palette has twelve grade bands starting at 0, 2, 4, 6, 8, 10, 12, 14, 16, 18
 
 Labels appear at actual grade source z17 and z18. Browser placement excludes edges and nearby labels within 93 screen pixels. A child element scales by `2^(-k)`, leaving Leaflet's positioning transform intact. The PDF uses its own 38-point spacing and label margins, so visible labels need not match one for one.
 
-`web/pdf.js` snapshots the viewport, source zooms, label scale and opacities at export. The A5 landscape map frame is 7.6 × 4.2 inches. The largest centred crop with that aspect ratio is projected into each source grid separately. A layer's image width is approximately the viewport crop width times `2^(sourceZoom − mapZoom)`. Divide by 7.6 for horizontal pixels per printed inch. Each image is assembled at native density on a separate canvas. The PDF adds vector text, scale, legend and credits. The OSM image is desaturated. Automatic label size follows its own selector. The **Print** button instead uses browser print CSS.
+`web/pdf.js` snapshots the viewport, source zooms, label scale and opacities at export. Paper dimensions come from jsPDF, with constant margins from A5 through A0. The A5 landscape map frame is 7.6 × 4.2 inches. The largest centred crop with that aspect ratio is projected into each source grid separately. A layer's image width is approximately the viewport crop width times `2^(sourceZoom − mapZoom)`. On A5 divide by 7.6 for horizontal pixels per printed inch. Each image is assembled at native density on a separate canvas. The PDF adds vector text, scale, legend and credits. The OSM image is desaturated. Automatic label size follows its own selector. The frame snaps to integer pixels on the coarser active grid. Because zoom ratios are powers of two, both canvases have whole-pixel boundaries. Browser printing still uses print CSS.
+
+For single images, `image.js` snapshots visible Leaflet tile rectangles, opacity and annotations, and sends decoded bitmaps to `render-image.js` in bounded batches. The worker draws the highest active source at 1:1, upscales any coarser layer once with browser interpolation and encodes a single blob. Arrows are part of the grade tiles. The worker redraws screen labels and popup text at output density. Transparent placeholder tiles must be ignored because they can leave Leaflet’s loading flag set. This path requires a worker-capable HTTP origin, OffscreenCanvas and createImageBitmap.
+
+Check both zoom orderings and the upper limits. At map z19 with both sliders at z+2 expect native OSM z19 with z18 grades enlarged twofold. Switch OSM off to get half the width and height. Cancel a large export and immediately start another one. Check one wheel burst gives exactly one zoom step.
 
 ## Verification and diagnosis
 
@@ -197,7 +202,7 @@ The refactored raw builder was compared with the original on the same input. Way
 
 ## Where to resume development
 
-- **UI only.** Work in `web/index.html`, `style.css`, `map.js`, `inspect.js` and `pdf.js`. Reuse matching generated assets. Check both direct serving and browser caches, particularly versioned script URLs.
+- **UI only.** Work in `web/index.html`, `style.css`, `map.js`, `inspect.js`, `pdf.js`, `image.js` and `render-image.js`. Reuse matching generated assets. Check both direct serving and browser caches, particularly versioned script URLs.
 - **Palette or line style.** Reuse prepared blocks. Regenerate PNGs and the manifest in a clean output area. Review the browser and PDF legends together.
 - **Median or geometry.** For filtering, start at `prepare.py` and rebuild every downstream product. For raw measurement changes, also rebuild `map.bin`. Compare the numerical results before comparing screenshots.
 - **Different area.** Review the fetch ranges, first-node prefilter, clip extent, CRS, terrain shape and origin, projection constants, home position, map bounds, credits, filenames and print title. The code targets Würzburg. A new PBF alone is insufficient.

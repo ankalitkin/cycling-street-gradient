@@ -4,6 +4,12 @@
 
 The project has no release tags. Entries run from newest to oldest and refer to commits in the reattributed history. Earlier interfaces, defaults and export methods are included to explain the decisions. Use the user guide for current behaviour.
 
+## Inline controls and native-resolution exports
+
+- Restored the inline viewer, then added detail sliders, a bicycle logo and a source link. Wheel gestures advance one zoom step.
+- Added PNG and JPG export in a cancellable worker. The highest visible zoom sets the image resolution and the coarser tiles retain their original detail.
+- Added landscape PDF sizes A5 through A0 with separate native-resolution layers and aligned crop edges. Removed the redundant print button.
+
 ## Native z18 and GitHub Pages
 
 - Rendered 93,777 additional transparent z18 tiles across the existing Würzburg region. The previous levels, elevation data and 15-reading median remain unchanged.

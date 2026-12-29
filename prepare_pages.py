@@ -18,6 +18,8 @@ STATIC_FILES = (
     "map.js",
     "inspect.js",
     "pdf.js",
+    "image.js",
+    "render-image.js",
     "palette.js",
     "labels.js",
     "search.js",
